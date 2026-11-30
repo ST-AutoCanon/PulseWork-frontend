@@ -369,7 +369,9 @@ export default function StepProfessionalEmployee({
 
             {!departmentIsInOptions && selectedDepartmentId && (
               <option value={selectedDepartmentId}>
-                {data.department || data.department_name || selectedDepartmentId}
+                {data.department ||
+                  data.department_name ||
+                  selectedDepartmentId}
               </option>
             )}
 

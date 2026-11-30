@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useMemo, useRef } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import * as MdIcons from "react-icons/md";
 import { useAuth } from "../../context/AuthProvider.client";
 import "./Sidebar.css";
@@ -47,6 +47,12 @@ import CreatePolicies from "../Policies/createPolicies/createPolicies";
 import EmployeePolicies from "../Policies/employeePolicies/employeePoilicies";
 import EmailManagement from "../EmailManagement/EmailManagement.client.jsx";
 import CommonLoginForm from "../CommonLoginForm/CommonLoginForm.client.jsx";
+import MailWebmail from "../Mail/MailWebmail.client";
+import MailSettings from "../MailSettings/MailSettings.client";
+
+const normalizeSidebarPath = (path) => (path === "/Mail" ? "/mail" : path);
+const isMailPath = (path) => path === "/mail" || path === "/Mail";
+
 const Sidebar = ({ setActiveContent }) => {
   const { user, hydrated } = useAuth();
   const [menuItems, setMenuItems] = useState([]);
@@ -64,7 +70,6 @@ const Sidebar = ({ setActiveContent }) => {
   const [hasSubordinates, setHasSubordinates] = useState(false);
   const [loadingSubordinates, setLoadingSubordinates] = useState(true);
 
-  const cancelRef = useRef(false);
   const DROPDOWN_PATHS = {
     "/compensation": "compensation",
     "/TaskManagement": "task",
@@ -81,6 +86,11 @@ const Sidebar = ({ setActiveContent }) => {
     () => ({
       Admin: [
         { label: "Dashboard", path: "/dashboard", icon: "MdOutlineDashboard" },
+        {
+          label: "Mail Settings",
+          path: "/MailSettings",
+          icon: "MdOutlineSettings",
+        },
         {
           label: "Attendance Regularisation",
           path: "/attendanceRegularisation",
@@ -158,6 +168,13 @@ const Sidebar = ({ setActiveContent }) => {
         return <Reimbursement />;
       },
       "/EmailManagement": () => <EmailManagement />,
+      "/mail": () => <MailWebmail />,
+      "/MailSettings": (role) =>
+        role === "Admin" || role === "SuperAdmin" ? (
+          <MailSettings />
+        ) : (
+          <MyEmpDashboard />
+        ),
       "/CommonLoginForm": () => <CommonLoginForm />,
 
       "/employeeQueries": () => <EmployeeAssistant />,
@@ -188,22 +205,36 @@ const Sidebar = ({ setActiveContent }) => {
     [],
   );
 
-  const normalizeMenu = (items = []) =>
-    (items || []).map((it) => ({
+  const normalizeMenu = (items = []) => {
+    const normalized = (items || []).map((it) => ({
       label: it.label ?? it.name ?? "Unnamed",
-      path: it.path ?? it.route ?? "/dashboard",
+      path: normalizeSidebarPath(it.path ?? it.route ?? "/dashboard"),
       icon: it.icon ?? it.iconName ?? "MdOutlineDashboard",
     }));
+    let hasMail = false;
+    return normalized.filter((item) => {
+      if (!isMailPath(item.path)) return true;
+      if (hasMail) return false;
+      hasMail = true;
+      return true;
+    });
+  };
 
   useEffect(() => {
     const onAppNavigate = (e) => {
       try {
-        const path = e?.detail?.path;
+        const path = normalizeSidebarPath(e?.detail?.path);
         if (!path) return;
 
         const resolver = pathToComponent[path];
         if (resolver) {
           const role = user?.role ?? "Employee";
+          if (
+            path === "/MailSettings" &&
+            role !== "Admin" &&
+            !(role === "SuperAdmin" && user?.orgId)
+          )
+            return;
           // resolver may accept (role, sub) — when navigating via event we don't have sub
           const employeeInitialData = e?.detail?.employeeInitialData;
           const recruitmentContext = e?.detail?.recruitmentContext;
@@ -301,7 +332,14 @@ const Sidebar = ({ setActiveContent }) => {
   }, [user, hydrated]);
 
   const handleMenuClick = (item, subOption = null) => {
+    item = { ...item, path: normalizeSidebarPath(item.path) };
     const role = user?.role ?? "Employee";
+    if (
+      item.path === "/MailSettings" &&
+      role !== "Admin" &&
+      !(role === "SuperAdmin" && (user?.orgId || user?.org_id))
+    )
+      return;
 
     setActiveItem(item.path);
     setActiveSubItem(subOption || "");
@@ -387,48 +425,68 @@ const Sidebar = ({ setActiveContent }) => {
     if (!hydrated) return;
 
     const role = user?.role ?? "Employee";
-
-    if (Array.isArray(user?.sidebarMenu) && user.sidebarMenu.length > 0) {
-      setMenuItems(normalizeMenu(user.sidebarMenu));
-    } else {
-      (async () => {
+    let cancelled = false;
+    (async () => {
+      const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL;
+      const fallback = defaultMenuItems[role] || defaultMenuItems.Employee;
+      let items =
+        Array.isArray(user?.sidebarMenu) && user.sidebarMenu.length
+          ? normalizeMenu(user.sidebarMenu)
+          : fallback;
+      if (
+        BACKEND_URL &&
+        !(Array.isArray(user?.sidebarMenu) && user.sidebarMenu.length)
+      ) {
         try {
-          const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL;
-          const API_KEY = process.env.NEXT_PUBLIC_API_KEY;
-          if (!BACKEND_URL) {
-            setMenuItems(defaultMenuItems[role] || defaultMenuItems.Employee);
-            return;
-          }
-
-          const meId = user?.employeeId ?? user?.id ?? null;
-          const headers = meId
-            ? { "x-api-key": API_KEY, "x-employee-id": meId }
-            : { "x-api-key": API_KEY };
-
           const resp = await fetch(`${BACKEND_URL}/sidebar`, {
-            method: "GET",
             credentials: "include",
-            headers,
           });
-
           const json = await resp.json().catch(() => null);
-          const payload = (json && (json.message ?? json)) || [];
-
-          if (cancelRef.current) return;
-
-          if (Array.isArray(payload) && payload.length > 0) {
-            setMenuItems(normalizeMenu(payload));
-          } else {
-            setMenuItems(defaultMenuItems[role] || defaultMenuItems.Employee);
-          }
+          const payload = json?.message ?? json;
+          if (Array.isArray(payload) && payload.length)
+            items = normalizeMenu(payload);
         } catch (err) {
           console.error("Error fetching sidebar:", err);
-          if (!cancelRef.current) {
-            setMenuItems(defaultMenuItems[role] || defaultMenuItems.Employee);
-          }
         }
-      })();
-    }
+      }
+
+      // A stale client menu cannot grant Mail. The backend returns the
+      // database-authorized menu item only when the mailbox is also eligible.
+      items = items.filter((item) => !isMailPath(item.path));
+      if (BACKEND_URL && user && role !== "SuperAdmin" && !user.isCommonLogin) {
+        try {
+          const accessResponse = await fetch(`${BACKEND_URL}/mail/access`, {
+            credentials: "include",
+          });
+          const access = await accessResponse.json().catch(() => null);
+          const authorizedMailItem = access?.data?.menuItem;
+          if (
+            accessResponse.ok &&
+            access?.data?.enabled === true &&
+            authorizedMailItem &&
+            isMailPath(authorizedMailItem.path)
+          ) {
+            items.push({
+              ...authorizedMailItem,
+              path: "/mail",
+            });
+          }
+        } catch (err) {
+          console.warn("Mail access check failed:", err);
+        }
+      }
+      if (
+        (role === "Admin" || (role === "SuperAdmin" && user?.orgId)) &&
+        !items.some((item) => item.path === "/MailSettings")
+      ) {
+        items.push({
+          label: "Mail Settings",
+          path: "/MailSettings",
+          icon: "MdOutlineSettings",
+        });
+      }
+      if (!cancelled) setMenuItems(normalizeMenu(items));
+    })();
 
     const defaultPath =
       role === "SuperAdmin" ? "/CreateOrganization" : "/dashboard";
@@ -437,6 +495,9 @@ const Sidebar = ({ setActiveContent }) => {
     setActiveContent(initialContent);
     setActiveItem(defaultPath);
     setActiveNav(defaultPath);
+    return () => {
+      cancelled = true;
+    };
   }, [user, hydrated, defaultMenuItems, pathToComponent, setActiveContent]);
 
   const resolveIcon = (iconName) => {

@@ -2303,10 +2303,6 @@ export default function Login({ onClose }) {
       try {
         const res = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/orgs`, {
           method: "GET",
-          headers: {
-            "Content-Type": "application/json",
-            "x-api-key": process.env.NEXT_PUBLIC_API_KEY,
-          },
           credentials: "include",
         });
 
@@ -2893,6 +2889,28 @@ export default function Login({ onClose }) {
       const role = String(minimalUser.role ?? "").toLowerCase();
       const isCommonLogin = !!minimalUser.isCommonLogin;
 
+      const returnTo = new URLSearchParams(window.location.search).get(
+        "returnTo",
+      );
+      if (returnTo && !isCommonLogin && role !== "superadmin") {
+        try {
+          const target = new URL(returnTo);
+          const backendOrigin = new URL(process.env.NEXT_PUBLIC_BACKEND_URL)
+            .origin;
+          if (
+            target.origin === backendOrigin &&
+            target.pathname.startsWith("/oidc/interaction/") &&
+            !target.search &&
+            !target.hash
+          ) {
+            window.location.assign(target.href);
+            return;
+          }
+        } catch {
+          console.warn("Ignoring invalid post-login return URL");
+        }
+      }
+
       // Common login users OR general role → FacePunch
       if (isCommonLogin || role === "general" || role === "common") {
         router.push("/FacePunch");
@@ -3167,7 +3185,7 @@ export default function Login({ onClose }) {
         </div>
 
         <div className="footer-text">
-         <span>© 2025 Sukalpa Tech. All Rights Reserved.</span>
+          <span>© 2025 Sukalpa Tech. All Rights Reserved.</span>
 
           <a href="/privacy-policy" className="privacy-footer-link">
             Privacy Policy

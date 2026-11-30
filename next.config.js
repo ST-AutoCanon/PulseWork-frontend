@@ -1,5 +1,9 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Permit the local HTTPS hostname when Next's dev server checks internal
+  // asset and HMR WebSocket requests behind the Caddy reverse proxy.
+  allowedDevOrigins: ["hrms.sukalpa.test"],
+
   async rewrites() {
     return [
       {
@@ -79,12 +83,12 @@ const nextConfig = {
                       const src = assets[name].source();
                       fs.writeFileSync(
                         path.join(debugDir, name + ".premin.css"),
-                        src
+                        src,
                       );
                     }
                   }
                 } catch (e) {}
-              }
+              },
             );
           });
         },

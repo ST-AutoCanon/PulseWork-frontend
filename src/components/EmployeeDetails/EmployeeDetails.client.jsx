@@ -107,8 +107,30 @@ function TabbedPersonalDetails({ emp }) {
           <dt>Name</dt>
           <dd>{emp.name ?? "—"}</dd>
 
-          <dt>Email</dt>
+          <dt>Official company email / login</dt>
           <dd>{emp.email ?? "—"}</dd>
+
+          <dt>Personal email</dt>
+          <dd>{emp.personal_email ?? "—"}</dd>
+
+          <dt>Mailbox email</dt>
+          <dd>{emp.mailbox_email ?? "Not provisioned"}</dd>
+
+          <dt>Mailbox provisioning</dt>
+          <dd>
+            {emp.mail_enabled
+              ? "Linked to PulseWork"
+              : emp.mailbox_email
+                ? "Mailbox mapping retained; PulseWork access off"
+                : "Not provisioned"}
+          </dd>
+
+          <dt>Mailbox verification</dt>
+          <dd>
+            {Number(emp.mailbox_email_verified) === 1
+              ? "Verified"
+              : "Not verified"}
+          </dd>
 
           <dt>Alternate Email</dt>
           <dd>{emp.alternate_email ?? "—"}</dd>
@@ -311,7 +333,15 @@ function buildEmployeeExcelRow(emp) {
   return {
     "Emp ID": emp.employee_id ?? "",
     "Emp Name": emp.name ?? "",
-    Email: emp.email ?? "",
+    "Official company email / login": emp.email ?? "",
+    "Personal email": emp.personal_email ?? "",
+    "Mailbox email": emp.mailbox_email ?? "",
+    "Mailbox provisioning": emp.mail_enabled
+      ? "Linked"
+      : emp.mailbox_email
+        ? "Unlinked"
+        : "Not provisioned",
+    "Mailbox verified": Number(emp.mailbox_email_verified) === 1 ? "Yes" : "No",
     DOB: emp.dob ? format(new Date(emp.dob), "dd/MM/yyyy") : "",
     "Phone Number": emp.phone_number ?? "",
     Status: emp.status ?? "",
@@ -763,6 +793,7 @@ export default function EmployeeDetails({
 
   const handleAdd = async (data) => {
     try {
+      let createResult = {};
       const baseHeaders = { "x-api-key": API_KEY };
       if (meId) baseHeaders["x-employee-id"] = meId;
       if (orgId) baseHeaders["x-org-id"] = orgId;
@@ -771,17 +802,21 @@ export default function EmployeeDetails({
         if (orgId && !data.has("orgId")) {
           data.append("orgId", orgId);
         }
-        await axios.post(`${BASE_URL}/full`, data, {
+        const response = await axios.post(`${BASE_URL}/full`, data, {
           withCredentials: true,
           headers: baseHeaders,
         });
+        createResult =
+          response.data?.data || response.data?.message?.data || {};
       } else {
         const body = { ...(data || {}) };
         if (orgId) body.orgId = orgId;
-        await axios.post(`${BASE_URL}/full`, body, {
+        const response = await axios.post(`${BASE_URL}/full`, body, {
           withCredentials: true,
           headers: { ...baseHeaders, "Content-Type": "application/json" },
         });
+        createResult =
+          response.data?.data || response.data?.message?.data || {};
       }
 
       const recruitmentCandidateId =
@@ -810,7 +845,14 @@ export default function EmployeeDetails({
         }
       }
 
-      showAlert("Employee added successfully.");
+      const officialEmail = createResult?.official_email;
+      const officialNotice =
+        createResult?.official_email_status === "assigned"
+          ? ` Official company login: ${officialEmail}.`
+          : " Mail settings are not configured, so an official company email could not be generated yet.";
+      showAlert(
+        `Employee added successfully. The activation link was sent to the personal email.${officialNotice}`,
+      );
       closeForm();
       fetchEmployees();
     } catch (err) {

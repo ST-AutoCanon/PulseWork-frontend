@@ -519,6 +519,8 @@ const AuthContext = createContext({
   isLoggingOut: false,
 });
 
+const REHYDRATE_TIMEOUT_MS = 10000;
+
 function getCookie(name) {
   if (typeof document === "undefined") return null;
   const match = document.cookie.match(
@@ -679,6 +681,8 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     let mounted = true;
+    const controller = new AbortController();
+    let timeoutId;
 
     async function rehydrate() {
       try {
@@ -689,14 +693,15 @@ export function AuthProvider({ children }) {
 
         const cookieEmp = readCookieEmployeeId();
         const headers = {
-          "x-api-key": API_KEY || "",
           ...(cookieEmp ? { "x-employee-id": String(cookieEmp) } : {}),
         };
 
+        timeoutId = setTimeout(() => controller.abort(), REHYDRATE_TIMEOUT_MS);
         const res = await fetch(`${BACKEND_URL}/me`, {
           method: "GET",
           credentials: "include",
           headers,
+          signal: controller.signal,
         });
 
         if (!mounted) return;
@@ -746,9 +751,14 @@ export function AuthProvider({ children }) {
           setUser(null);
         }
       } catch (err) {
-        console.error("rehydrate error", err);
-        setUser(null);
+        if (mounted) {
+          setUser(null);
+          if (err?.name !== "AbortError") {
+            console.warn("Session rehydration failed; showing login:", err);
+          }
+        }
       } finally {
+        clearTimeout(timeoutId);
         if (mounted) {
           setHydrated(true);
           if (typeof window !== "undefined") window.__APP_LOGGING_OUT = false;
@@ -759,15 +769,16 @@ export function AuthProvider({ children }) {
     rehydrate();
     return () => {
       mounted = false;
+      clearTimeout(timeoutId);
+      controller.abort();
     };
-  }, [BACKEND_URL, API_KEY]);
+  }, [BACKEND_URL]);
 
   const fetchMe = async () => {
     if (!BACKEND_URL) return null;
     try {
       const cookieEmp = readCookieEmployeeId();
       const headers = {
-        "x-api-key": API_KEY || "",
         ...(cookieEmp ? { "x-employee-id": String(cookieEmp) } : {}),
       };
 

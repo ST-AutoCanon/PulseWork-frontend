@@ -47,6 +47,7 @@ export default function MailSettings() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [editingEmployee, setEditingEmployee] = useState(null);
+  const [previewGenerated, setPreviewGenerated] = useState(false);
   const [historyView, setHistoryView] = useState(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -106,6 +107,8 @@ export default function MailSettings() {
         method: "PUT",
         body: JSON.stringify(config),
       });
+      setPreviewGenerated(false);
+      setEditingEmployee(null);
       setMessage("Mail settings saved.");
       await load();
     } catch (error) {
@@ -126,6 +129,7 @@ export default function MailSettings() {
           (rows || []).map((row) => [row.employeeId, row.proposedEmail]),
         ),
       );
+      setPreviewGenerated(true);
       setMessage("Preview generated. Review addresses before provisioning.");
     } catch (error) {
       setMessage(error.message);
@@ -459,11 +463,14 @@ export default function MailSettings() {
                   <td>{row.department || "—"}</td>
                   <td>{row.personalEmail || "—"}</td>
                   <td>
-                    {editingEmployee === row.employeeId && !row.mailboxEmail ? (
+                    {(previewGenerated || editingEmployee === row.employeeId) &&
+                    !row.mailboxEmail ? (
                       <input
+                        aria-label={`Proposed email for ${row.name}`}
                         value={
                           editing[row.employeeId] ?? row.proposedEmail ?? ""
                         }
+                        readOnly={editingEmployee !== row.employeeId}
                         onChange={(event) =>
                           setEditing({
                             ...editing,
@@ -487,7 +494,7 @@ export default function MailSettings() {
                     {!row.mailboxEmail && ["Not provisioned", "Ready to provision", "Failed", "Conflict", "Invalid employee", "Cancelled"].includes(row.status) && (
                       editingEmployee === row.employeeId ? <>
                         <button disabled={busy} onClick={() => saveProposal(row)}>Save address</button>
-                        <button disabled={busy} onClick={() => setEditingEmployee(null)}>Cancel edit</button>
+                        <button disabled={busy} onClick={() => { setEditing((state) => ({ ...state, [row.employeeId]: row.proposedEmail || "" })); setEditingEmployee(null); }}>Cancel edit</button>
                       </> : <button disabled={busy} onClick={() => { setEditingEmployee(row.employeeId); setEditing((state) => ({ ...state, [row.employeeId]: state[row.employeeId] ?? row.proposedEmail ?? "" })); }}>Edit proposal</button>
                     )}
                     {(row.provisioningStatus === "queued" || row.provisioningStatus === "failed") && !row.mailcowCreated && <button disabled={busy} onClick={() => cancelPending(row)}>Cancel pending</button>}

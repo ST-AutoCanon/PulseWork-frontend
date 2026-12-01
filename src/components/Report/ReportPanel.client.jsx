@@ -856,8 +856,7 @@ export default function ReportPanel() {
         throw new Error("Preview endpoint returned unexpected shape.");
       }
 
-      const MAX_PREVIEW_ROWS = 200;
-      setPreviewRows(rows.slice(0, MAX_PREVIEW_ROWS));
+      setPreviewRows(rows);
       setPreviewTotalRows((prev) => prev ?? total ?? rows.length);
 
       if (rows.length === 0) {
@@ -869,12 +868,6 @@ export default function ReportPanel() {
         setPreviewMessage(serverMsg);
       } else {
         setPreviewMessage("");
-      }
-
-      if (rows.length > MAX_PREVIEW_ROWS) {
-        setPreviewError(
-          `Preview shows first ${MAX_PREVIEW_ROWS} rows. Server returned ${rows.length} rows.`,
-        );
       }
     } catch (err) {
       console.error("Preview error:", err);

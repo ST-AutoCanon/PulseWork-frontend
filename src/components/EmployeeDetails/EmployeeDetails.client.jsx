@@ -110,9 +110,6 @@ function TabbedPersonalDetails({ emp }) {
           <dt>Official company email / login</dt>
           <dd>{emp.email ?? "—"}</dd>
 
-          <dt>Personal email</dt>
-          <dd>{emp.personal_email ?? "—"}</dd>
-
           <dt>Mailbox email</dt>
           <dd>{emp.mailbox_email ?? "Not provisioned"}</dd>
 
@@ -334,7 +331,6 @@ function buildEmployeeExcelRow(emp) {
     "Emp ID": emp.employee_id ?? "",
     "Emp Name": emp.name ?? "",
     "Official company email / login": emp.email ?? "",
-    "Personal email": emp.personal_email ?? "",
     "Mailbox email": emp.mailbox_email ?? "",
     "Mailbox provisioning": emp.mail_enabled
       ? "Linked"

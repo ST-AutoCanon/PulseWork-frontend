@@ -1385,18 +1385,19 @@ export default function EmployeeDetails({
                       </button>
                     </td>
                     <td>
-                      <MdOutlineEdit
-                        className={`edit${emp.status === "Inactive" ? " disabled" : ""}`}
-                        onClick={() => handleEditClick(emp.employee_id)}
-                      />
-
-                      <MdDeleteOutline
-                        className={`deactivate${emp.status === "Inactive" ? " disabled" : ""}`}
-                        onClick={() => {
-                          setDeleteEmployeeId(emp.employee_id);
-                          setModalVisible(true);
-                        }}
-                      />
+                      <div className="employee-row-actions">
+                        <MdOutlineEdit
+                          className={`edit${emp.status === "Inactive" ? " disabled" : ""}`}
+                          onClick={() => handleEditClick(emp.employee_id)}
+                        />
+                        <MdDeleteOutline
+                          className={`deactivate${emp.status === "Inactive" ? " disabled" : ""}`}
+                          onClick={() => {
+                            setDeleteEmployeeId(emp.employee_id);
+                            setModalVisible(true);
+                          }}
+                        />
+                      </div>
                     </td>
                   </tr>
                 ))

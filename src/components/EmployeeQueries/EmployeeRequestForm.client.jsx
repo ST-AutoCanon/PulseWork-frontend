@@ -472,7 +472,6 @@ const EmployeeRequestForm = ({
     travelLocation: "",
     transportMode: "",
     tripType: "",
-    purpose: "",
     recoveryStartMonth: currentMonthKey(),
     additionalInfo: "",
     travelers: [""],
@@ -922,7 +921,6 @@ const EmployeeRequestForm = ({
       if (!form.transportMode)
         nextErrors.transportMode = "Select a mode of transport";
       if (!form.tripType) nextErrors.tripType = "Trip type is required";
-      if (!form.purpose) nextErrors.purpose = "Purpose is required";
       form.travelers.forEach((traveler, index) => {
         const isEmployee = employees.some(
           (employee) => String(employee.employeeId) === String(traveler),
@@ -1098,7 +1096,6 @@ const EmployeeRequestForm = ({
           travelLocation: form.travelLocation,
           transportMode: form.transportMode,
           tripType: form.tripType,
-          purpose: form.purpose,
           additionalInfo: form.additionalInfo,
           primaryTravelerAge: getTravelForEmployeeAge(),
           travelers,
@@ -1566,28 +1563,6 @@ const EmployeeRequestForm = ({
                   <option value="Business Development">
                     Business Development
                   </option>
-                </select>
-              </RequestField>
-
-              <RequestField
-                label="Purpose of Travel"
-                required
-                error={errors.purpose}
-              >
-                <select
-                  value={form.purpose}
-                  onChange={(e) => update("purpose", e.target.value)}
-                >
-                  <option value="">Select purpose</option>
-
-                  <option value="Client meeting">Client meeting</option>
-
-                  <option value="Project discussion">Project discussion</option>
-
-                  <option value="Training">Training</option>
-
-                  <option value="Conference">Conference</option>
-
                   <option value="Other">Other</option>
                 </select>
               </RequestField>
@@ -1676,7 +1651,7 @@ const EmployeeRequestForm = ({
                     />
                   </RequestField>
                   <RequestField
-                    label="Accommodation to"
+                    label="Check out"
                     error={errors.accommodationTo}
                   >
                     <InputWithIcon
@@ -2168,8 +2143,6 @@ const EmployeeRequestForm = ({
                 >
                   <option value="">Select category</option>
                   <option value="System">System</option>
-                  <option value="Furniture">Furniture</option>
-                  <option value="Equipment">Equipment</option>
                   <option value="Software">Software</option>
                   <option value="Accessories">Accessories</option>
                   <option value="Others">Others</option>
@@ -2191,20 +2164,6 @@ const EmployeeRequestForm = ({
                       <option value="Laptop">Laptop</option>
                       <option value="Desktop">Desktop</option>
                       <option value="Server">Server</option>
-                    </>
-                  )}
-                  {form.assetCategory === "Furniture" && (
-                    <>
-                      <option value="Table">Table</option>
-                      <option value="Chair">Chair</option>
-                      <option value="Drawers">Drawers</option>
-                      <option value="cupboard">Cupboard</option>
-                    </>
-                  )}
-                  {form.assetCategory === "Equipment" && (
-                    <>
-                      <option value="Electrical">Electrical</option>
-                      <option value="Non-Electrical">Non-Electrical</option>
                     </>
                   )}
                   {form.assetCategory === "Software" && (

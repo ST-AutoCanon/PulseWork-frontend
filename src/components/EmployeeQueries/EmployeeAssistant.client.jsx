@@ -3140,9 +3140,11 @@ function RequestSummary({ request }) {
 
           <SummaryField label="Transport" value={details.transportMode} />
 
-          <SummaryField label="Trip Type" value={details.tripType} />
-
-          <SummaryField label="Purpose" value={details.purpose} full />
+          <SummaryField
+            label="Trip Type"
+            value={details.tripType || details.purpose}
+            full
+          />
 
           <SummaryField
             label="Accommodation"
@@ -3167,7 +3169,7 @@ function RequestSummary({ request }) {
               />
 
               <SummaryField
-                label="Accommodation To"
+                label="Check out"
                 value={formatShortDate(details.accommodationTo)}
               />
 

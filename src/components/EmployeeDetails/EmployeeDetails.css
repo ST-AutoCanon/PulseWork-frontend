@@ -68,7 +68,9 @@
 }
 
 .employee-table th {
+  position: sticky;
   top: 0;
+  z-index: 1;
   border: 2px solid #cccbce;
   background-color: #f2f2f2;
   padding: 1% 0;
@@ -501,6 +503,14 @@
   width: 95px;
 }
 
+.employee-row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  white-space: nowrap;
+}
+
 .edit.disabled,
 .deactivate.disabled {
   color: #ccc;
@@ -510,7 +520,6 @@
 }
 
 .edit {
-  margin-right: 5px;
   cursor: pointer;
   font-size: x-large;
   border: none;

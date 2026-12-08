@@ -112,7 +112,7 @@ const Sidebar = ({ setActiveContent }) => {
           path: "/EmailManagement",
           icon: "MdOutlineEmail",
         },
-         {
+        {
           label: "StorePro",
           path: "/StorePro",
           icon: "MdLocationOn",
@@ -182,13 +182,13 @@ const Sidebar = ({ setActiveContent }) => {
           <MyEmpDashboard />
         ),
       "/CommonLoginForm": () => <CommonLoginForm />,
-"/StorePro": (role) => {
-  if (role === "Admin" || role === "CEO") {
-    return <StorePro />;
-  }
+      "/StorePro": (role) => {
+        if (role === "Admin" || role === "CEO") {
+          return <StorePro />;
+        }
 
-  return <StoreProEmp />;
-},
+        return <StoreProEmp />;
+      },
       "/employeeQueries": () => <EmployeeAssistant />,
       "/TemplateBuilder": () => <TemplateBuilder />,
       "/RecruitmentFlow": () => <Recruitment />,
@@ -513,8 +513,9 @@ const Sidebar = ({ setActiveContent }) => {
   }, [user, hydrated, defaultMenuItems, pathToComponent, setActiveContent]);
 
   const resolveIcon = (iconName) => {
-    if (!iconName) return MdIcons.MdOutlineDashboard;
-    return MdIcons[iconName] || MdIcons.MdOutlineDashboard;
+    const iconKey = typeof iconName === "string" ? iconName.trim() : "";
+    if (!iconKey) return MdIcons.MdOutlineDashboard;
+    return MdIcons[iconKey] || MdIcons.MdOutlineDashboard;
   };
 
   const renderMenuList = () => (

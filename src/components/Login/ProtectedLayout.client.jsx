@@ -1021,7 +1021,10 @@ async function shouldSuppressMissedPunchAlert({
   return false;
 }
 
-export default function ProtectedLayout({ children }) {
+export default function ProtectedLayout({
+  children,
+  disableIdleLogout = false,
+}) {
   const router = useRouter();
   const { user, logout, hydrated } = useAuth();
   const lastActivityRef = useRef(Date.now());
@@ -1049,6 +1052,8 @@ export default function ProtectedLayout({ children }) {
   };
 
   useEffect(() => {
+    if (disableIdleLogout) return undefined;
+
     const events = [
       "mousemove",
       "keydown",
@@ -1099,7 +1104,7 @@ export default function ProtectedLayout({ children }) {
       window.removeEventListener("storage", onStorage);
       clearInterval(id);
     };
-  }, [user, hydrated, logout]);
+  }, [disableIdleLogout, user, hydrated, logout]);
 
   useEffect(() => {
     if (!hydrated) return;

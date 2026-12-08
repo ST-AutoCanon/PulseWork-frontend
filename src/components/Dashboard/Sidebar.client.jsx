@@ -49,7 +49,8 @@ import EmailManagement from "../EmailManagement/EmailManagement.client.jsx";
 import CommonLoginForm from "../CommonLoginForm/CommonLoginForm.client.jsx";
 import MailWebmail from "../Mail/MailWebmail.client";
 import MailSettings from "../MailSettings/MailSettings.client";
-
+import StorePro from "../StorePro/StorePro.client.jsx";
+import StoreProEmp from "../StorePro/StoreProemp.client.jsx";
 const normalizeSidebarPath = (path) => (path === "/Mail" ? "/mail" : path);
 const isMailPath = (path) => path === "/mail" || path === "/Mail";
 
@@ -110,6 +111,11 @@ const Sidebar = ({ setActiveContent }) => {
           label: "Email Management",
           path: "/EmailManagement",
           icon: "MdOutlineEmail",
+        },
+         {
+          label: "StorePro",
+          path: "/StorePro",
+          icon: "MdLocationOn",
         },
       ],
       Manager: [
@@ -176,7 +182,13 @@ const Sidebar = ({ setActiveContent }) => {
           <MyEmpDashboard />
         ),
       "/CommonLoginForm": () => <CommonLoginForm />,
+"/StorePro": (role) => {
+  if (role === "Admin" || role === "CEO") {
+    return <StorePro />;
+  }
 
+  return <StoreProEmp />;
+},
       "/employeeQueries": () => <EmployeeAssistant />,
       "/TemplateBuilder": () => <TemplateBuilder />,
       "/RecruitmentFlow": () => <Recruitment />,

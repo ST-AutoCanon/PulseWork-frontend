@@ -68,6 +68,8 @@
   display: flex;
   justify-content: flex-end;
   align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
   margin-top: 5%;
 }
 .add-assets-btn {
@@ -82,6 +84,14 @@
   display: flex;
   align-items: center;
   gap: 5px;
+}
+
+.add-accessories-btn {
+  background-color: #00468c;
+}
+
+.add-accessories-btn:hover {
+  background-color: #00376f;
 }
 
 .asset-summary-container {
@@ -705,6 +715,154 @@
   border-radius: 0px;
 }
 
+.inventory-flow-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.inventory-flow-dialog {
+  position: relative;
+  width: min(620px, 96vw);
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 20px;
+  background: #e8e9ea;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+}
+
+.inventory-flow-dialog h3 {
+  margin: -20px -20px 20px;
+  padding: 14px 44px;
+  background: #00468c;
+  color: #fff;
+  text-align: center;
+  font-size: 18px;
+}
+
+.inventory-flow-dialog > label,
+.inventory-assignment-fields > label {
+  display: block;
+  margin: 12px 0 5px;
+  color: #333;
+  font-weight: 600;
+}
+
+.inventory-flow-dialog select,
+.inventory-flow-dialog input,
+.inventory-flow-dialog textarea {
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid #c6cbd1;
+  border-radius: 5px;
+  background: #fff;
+  font: inherit;
+}
+
+.inventory-flow-dialog textarea {
+  min-height: 70px;
+  resize: vertical;
+}
+
+.inventory-flow-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.inventory-flow-actions button {
+  padding: 8px 14px;
+  border: 1px solid #7fbd2c;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.inventory-flow-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.inventory-flow-btn {
+  background: #00468c;
+  color: #fff;
+}
+
+.inventory-assignment-dialog {
+  width: min(760px, 96vw);
+}
+
+.inventory-assignment-fields {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 10px 14px;
+  align-items: center;
+}
+
+.inventory-assignment-fields > label {
+  margin: 0;
+}
+
+.inventory-assignee-input {
+  position: relative;
+}
+
+.inventory-employee-suggestions {
+  position: absolute;
+  z-index: 5;
+  top: 100%;
+  left: 0;
+  width: 100%;
+  max-height: 160px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid #c6cbd1;
+  background: #fff;
+}
+
+.inventory-employee-suggestions li {
+  padding: 8px 10px;
+  cursor: pointer;
+}
+
+.inventory-employee-suggestions li:hover {
+  background: #edf4fa;
+}
+
+.inventory-assigned-overview {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.inventory-assigned-overview section {
+  padding: 12px;
+  border: 1px solid #d2d6da;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.inventory-assigned-overview h4 {
+  margin: 0 0 8px;
+  color: #00468c;
+}
+
+.inventory-assigned-overview p {
+  margin: 0;
+  color: #666;
+  font-size: 13px;
+}
+
 .assetform-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -914,6 +1072,15 @@
   height: 30px;
 }
 
+.assignment-assignee-cell {
+  width: 100%;
+}
+
+.assignment-input-wrapper {
+  position: relative;
+  width: 100%;
+}
+
 .returndateform-container h3 {
   background-color: #00468c;
   color: white;
@@ -1104,6 +1271,11 @@
   .assignpopup-content {
     width: 95%;
     max-height: 85vh;
+  }
+
+  .inventory-assignment-fields,
+  .inventory-assigned-overview {
+    grid-template-columns: 1fr;
   }
 
   .row {

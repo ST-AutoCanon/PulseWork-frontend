@@ -75,6 +75,7 @@ const Assets = () => {
   };
 
   const [showPopup, setShowPopup] = useState(false);
+  const [isAddingAccessory, setIsAddingAccessory] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState("");
   const [selectedSubCategory, setSelectedSubCategory] = useState("");
   const [assetName, setAssetName] = useState("");
@@ -96,11 +97,37 @@ const Assets = () => {
   const togglePopup = () => {
     if (showPopup) {
       resetFormforaddasset();
+      setIsAddingAccessory(false);
     }
     setShowPopup(!showPopup);
   };
 
+  const openAccessoryPopup = () => {
+    resetFormforaddasset();
+    setIsAddingAccessory(true);
+    setAssignedTo({ name: "Company Office", employeeId: "Office Property" });
+    setShowPopup(true);
+  };
+
+  const openAssetPopup = () => {
+    resetFormforaddasset();
+    setIsAddingAccessory(false);
+    setShowPopup(true);
+  };
+
   const [showAssignPopup, setShowAssignPopup] = useState(false);
+  const [showInventoryTypePopup, setShowInventoryTypePopup] = useState(false);
+  const [showInventoryAssignPopup, setShowInventoryAssignPopup] =
+    useState(false);
+  const [inventoryType, setInventoryType] = useState("");
+  const [inventoryItemId, setInventoryItemId] = useState("");
+  const [inventoryAssignee, setInventoryAssignee] = useState("");
+  const [inventoryEmployeeId, setInventoryEmployeeId] = useState("");
+  const [inventoryStartDate, setInventoryStartDate] = useState("");
+  const [inventoryReturnDate, setInventoryReturnDate] = useState("");
+  const [inventoryComments, setInventoryComments] = useState("");
+  const [inventoryEmployeeSuggestions, setInventoryEmployeeSuggestions] =
+    useState([]);
   const [selectedAsset, setSelectedAsset] = useState(null);
   const [assignments, setAssignments] = useState([]);
   const [assignmentRowsByAsset, setAssignmentRowsByAsset] = useState({});
@@ -189,7 +216,7 @@ const Assets = () => {
   }, [assetId, user]);
 
   const defaultLocationSuggestions = [
-    { name: "Company", employeeId: "Office Property" },
+    { name: "Company Office", employeeId: "Office Property" },
   ];
   const handleBlurAssignPopup = (index) => {
     setTimeout(() => {
@@ -458,7 +485,7 @@ const Assets = () => {
   };
 
   const openAssignPopup = (asset) => {
-  const assetId = asset.id;
+  const assetId = asset.asset_id;
   setSelectedAssetId(assetId);
 
   try {
@@ -478,6 +505,7 @@ const Assets = () => {
           assigningStatus: a.status || "Assigned",
           comments: a.comments || "",
           employeeId: a.employeeId || "",
+          accessories: Array.isArray(a.accessories) ? a.accessories : [],
         }))
       : [
           {
@@ -487,6 +515,7 @@ const Assets = () => {
             assigningStatus: "Pending",
             comments: "",
             employeeId: "",
+            accessories: [],
           },
         ];
 
@@ -507,6 +536,7 @@ if (rows.length > 0) {
       returnDate: "",
       assigningStatus: "Pending",
       comments: "",
+      accessories: [],
     };
 
     rows = [newPendingRow, ...rows];
@@ -529,6 +559,7 @@ if (rows.length > 0) {
           assigningStatus: "Pending",
           comments: "",
           employeeId: "",
+          accessories: [],
         },
       ],
     }));
@@ -539,6 +570,7 @@ if (rows.length > 0) {
 };
 
   const closeAssignPopup = () => {
+    closeInventoryAssignment();
     setShowAssignPopup(false);
     setSelectedAsset(null);
     setAssignedTo("");
@@ -575,6 +607,7 @@ if (rows.length > 0) {
         returnDate: rows[0].returnDate,
         status: rows[0].assigningStatus,
         comments: rows[0].comments || "",
+        accessories: rows[0].accessories || [],
       };
 
       const requiredFields = ["assetId", "assignedTo", "startDate", "status"];
@@ -596,7 +629,11 @@ if (rows.length > 0) {
         { withCredentials: true, headers: getHeaders() }
       );
 
-      showAlert("Asset Assigned successfully ");
+      showAlert(
+        selectedAsset?.category === "Accessories"
+          ? "Accessory assigned successfully."
+          : "Asset assigned successfully."
+      );
       closeAssignPopup();
 
       await fetchAssets();
@@ -683,12 +720,17 @@ if (rows.length > 0) {
       return;
     }
 
+    const assetCategory = isAddingAccessory ? "Accessories" : selectedCategory;
+    const assetSubCategory = isAddingAccessory
+      ? "Accessory"
+      : selectedSubCategory;
+
     const formData = new FormData();
     formData.append("asset_name", assetName);
     formData.append("configuration", configuration);
     formData.append("valuation_date", valuationDate);
-    formData.append("category", selectedCategory);
-    formData.append("sub_category", selectedSubCategory);
+    formData.append("category", assetCategory);
+    formData.append("sub_category", assetSubCategory);
     formData.append("status", status);
 
     let assignedToArray = [];
@@ -707,7 +749,18 @@ if (rows.length > 0) {
         status: "Assigned",
       });
     } else {
-      assignedToArray.push({ name: "STS" });
+      assignedToArray.push(
+        isAddingAccessory
+          ? {
+              name: "Company Office",
+              employeeId: "Office Property",
+              startDate: valuationDate || null,
+              returnDate: null,
+              comments: "",
+              status: "Assigned",
+            }
+          : { name: "STS" }
+      );
     }
 
     formData.append("assigned_to", JSON.stringify(assignedToArray));
@@ -735,8 +788,8 @@ if (rows.length > 0) {
         configuration,
         valuation_date: valuationDate,
         assigned_to: JSON.stringify(assignedToArray),
-        category: selectedCategory,
-        sub_category: selectedSubCategory,
+        category: assetCategory,
+        sub_category: assetSubCategory,
         status,
         document_path: created?.document_path || null,
       };
@@ -749,7 +802,11 @@ if (rows.length > 0) {
 
       fetchAssetCounts().catch((e) => console.warn("refresh counts failed", e));
 
-      showAlert("Asset saved successfully!");
+      showAlert(
+        isAddingAccessory
+          ? "Accessory saved successfully!"
+          : "Asset saved successfully!"
+      );
       resetFormforaddasset();
       togglePopup();
     } catch (error) {
@@ -909,6 +966,7 @@ if (rows.length > 0) {
       returnDate: "",
       assigningStatus: "Pending",
       comments: "",
+      accessories: [],
     };
 
     setAssignmentRowsByAsset((prev) => ({
@@ -1009,6 +1067,250 @@ if (rows.length > 0) {
     const numB = parseInt(b.asset_code?.split("-")[2] || "0", 10);
     return numB - numA;
   });
+  const accessoryAssets = assets.filter(
+    (asset) => asset.category === "Accessories"
+  );
+
+  const getAssignmentHistory = (item) => {
+    try {
+      const history =
+        typeof item.assigned_to === "string"
+          ? JSON.parse(item.assigned_to || "[]")
+          : item.assigned_to;
+      return Array.isArray(history) ? history : [];
+    } catch (error) {
+      console.error("Could not read inventory assignment history:", error);
+      return [];
+    }
+  };
+
+  const isActiveInventoryAssignment = (assignment) => {
+    const assigneeName = String(assignment.name || "").trim().toLowerCase();
+    const isOfficeInventory =
+      assignment.employeeId === "Office Property" ||
+      ["company office", "company", "sts", "unassigned"].includes(assigneeName);
+    return (
+      Boolean(assigneeName || assignment.employeeId || assignment.status === "Assigned") &&
+      !isOfficeInventory &&
+      !assignment.returnDate &&
+      !["Returned", "Pending", "Decommissioned"].includes(assignment.status)
+    );
+  };
+
+  const isInventoryAvailable = (item) => {
+    if (item.status === "Decommissioned") return false;
+
+    const history = getAssignmentHistory(item);
+    const latest = history[history.length - 1];
+    const linkedToAssignedAsset =
+      item.category === "Accessories" &&
+      assets.some(
+        (assignedAsset) =>
+          assignedAsset.category !== "Accessories" &&
+          getAssignmentHistory(assignedAsset).some(
+            (assignment) =>
+              isActiveInventoryAssignment(assignment) &&
+              (Array.isArray(assignment.accessories)
+                ? assignment.accessories
+                : []
+              ).includes(item.asset_id)
+          )
+      );
+
+    if (linkedToAssignedAsset) return false;
+    if (!latest) return true;
+    if (latest.status === "Decommissioned") return false;
+    return !isActiveInventoryAssignment(latest);
+  };
+
+  const getAvailableInventory = (type) =>
+    assets.filter((item) => {
+      const isAccessory = item.category === "Accessories";
+      return (
+        (type === "accessory" ? isAccessory : !isAccessory) &&
+        isInventoryAvailable(item)
+      );
+    });
+
+  const getEmployeeInventory = (employeeId, employeeName) => {
+    const assignedItems = { assets: [], accessories: [] };
+    if (!employeeId && !employeeName) return assignedItems;
+
+    const activeForEmployee = (entry) => {
+      const matchesEmployee = employeeId
+        ? String(entry.employeeId || "") === String(employeeId) ||
+          String(entry.name || "").toLowerCase() ===
+            String(employeeName || "").toLowerCase()
+        : String(entry.name || "").toLowerCase() ===
+          String(employeeName || "").toLowerCase();
+      return (
+        matchesEmployee &&
+        !entry.returnDate &&
+        !["Returned", "Pending", "Decommissioned"].includes(entry.status)
+      );
+    };
+
+    const assignedAccessoryIds = new Set();
+    assets.forEach((item) => {
+      const matchingAssignments = getAssignmentHistory(item).filter(
+        activeForEmployee
+      );
+      if (matchingAssignments.length === 0) return;
+
+      const bucket =
+        item.category === "Accessories"
+          ? assignedItems.accessories
+          : assignedItems.assets;
+      if (!bucket.some((assignedItem) => assignedItem.asset_id === item.asset_id)) {
+        bucket.push(item);
+      }
+
+      matchingAssignments.forEach((entry) => {
+        (Array.isArray(entry.accessories) ? entry.accessories : []).forEach(
+          (accessoryId) => assignedAccessoryIds.add(accessoryId)
+        );
+      });
+    });
+
+    assignedAccessoryIds.forEach((accessoryId) => {
+      const accessory = accessoryAssets.find(
+        (item) => item.asset_id === accessoryId
+      );
+      if (
+        accessory &&
+        !assignedItems.accessories.some(
+          (item) => item.asset_id === accessory.asset_id
+        )
+      ) {
+        assignedItems.accessories.push(accessory);
+      }
+    });
+
+    return assignedItems;
+  };
+
+  const openInventoryTypePopup = () => {
+    const currentAssignment = assignmentRowsByAsset[selectedAssetId]?.[0];
+    setInventoryType("");
+    setInventoryItemId("");
+    setInventoryAssignee(currentAssignment?.assignedTo || "");
+    setInventoryEmployeeId(currentAssignment?.employeeId || "");
+    setInventoryStartDate(new Date().toISOString().split("T")[0]);
+    setInventoryReturnDate("");
+    setInventoryComments("");
+    setInventoryEmployeeSuggestions([]);
+    setShowInventoryTypePopup(true);
+  };
+
+  const continueInventoryAssignment = () => {
+    const availableItems = getAvailableInventory(inventoryType);
+    if (availableItems.length === 0) {
+      showAlert(
+        `No unassigned ${
+          inventoryType === "accessory" ? "accessories" : "assets"
+        } are available.`
+      );
+      return;
+    }
+    setInventoryItemId("");
+    setShowInventoryTypePopup(false);
+    setShowInventoryAssignPopup(true);
+  };
+
+  const closeInventoryAssignment = () => {
+    setShowInventoryTypePopup(false);
+    setShowInventoryAssignPopup(false);
+    setInventoryType("");
+    setInventoryItemId("");
+    setInventoryAssignee("");
+    setInventoryEmployeeId("");
+    setInventoryEmployeeSuggestions([]);
+  };
+
+  const handleInventoryAssigneeChange = async (event) => {
+    const value = event.target.value;
+    setInventoryAssignee(value);
+    setInventoryEmployeeId("");
+    if (!value.trim()) {
+      setInventoryEmployeeSuggestions([]);
+      return;
+    }
+
+    try {
+      const response = await axios.get(
+        `${BACKEND}/api/assets/search-employees?q=${encodeURIComponent(value)}`,
+        { withCredentials: true, headers: getHeaders() }
+      );
+      setInventoryEmployeeSuggestions(
+        (response.data.data || []).map((employee) => ({
+          name: employee.name,
+          employeeId: employee.employee_id,
+        }))
+      );
+    } catch (error) {
+      console.error(
+        "Inventory assignee search failed:",
+        error.response?.data || error.message
+      );
+      showAlert("Failed to search employees.");
+    }
+  };
+
+  const handleInventoryAssign = async () => {
+    const selectedInventory = assets.find(
+      (item) => item.asset_id === inventoryItemId
+    );
+    const selectedAssignee =
+      typeof inventoryAssignee === "string"
+        ? inventoryAssignee.trim()
+        : inventoryAssignee?.name;
+    if (!selectedInventory || !selectedAssignee || !inventoryStartDate) {
+      showAlert("Select an available item, an assignee, and a start date.");
+      return;
+    }
+    if (!isInventoryAvailable(selectedInventory)) {
+      showAlert("This item has already been assigned. Refresh and try again.");
+      return;
+    }
+
+    try {
+      await axios.post(
+        `${BACKEND}/api/assets/assign`,
+        {
+          assetId: selectedInventory.asset_id,
+          assignedTo: selectedAssignee,
+          employeeId: inventoryEmployeeId,
+          startDate: inventoryStartDate,
+          returnDate: inventoryReturnDate || null,
+          comments: inventoryComments,
+          status: "Assigned",
+          accessories: [],
+        },
+        { withCredentials: true, headers: getHeaders() }
+      );
+      closeInventoryAssignment();
+      showAlert(
+        `${
+          selectedInventory.category === "Accessories" ? "Accessory" : "Asset"
+        } assigned successfully.`
+      );
+      await fetchAssets();
+      await fetchAssetCounts();
+    } catch (error) {
+      console.error(
+        "Inventory assignment failed:",
+        error.response?.data || error.message
+      );
+      showAlert(error.response?.data?.message || "Assignment failed.");
+    }
+  };
+
+  const currentEmployeeInventory = getEmployeeInventory(
+    inventoryEmployeeId,
+    typeof inventoryAssignee === "string"
+      ? inventoryAssignee
+      : inventoryAssignee?.name
+  );
 
   const filteredAssets = sortedAssets.filter(
     (asset) =>
@@ -1057,9 +1359,16 @@ if (rows.length > 0) {
         </div>
 
         <div className="right-button">
-          <button className="add-assets-btn" onClick={togglePopup}>
+          <button className="add-assets-btn" onClick={openAssetPopup}>
             <FaNetworkWired style={{ marginRight: "5px" }} />
             Add New Asset
+          </button>
+          <button
+            className="add-assets-btn add-accessories-btn"
+            onClick={openAccessoryPopup}
+          >
+            <Package size={18} />
+            Add Accessories
           </button>
         </div>
       </div>
@@ -1081,12 +1390,14 @@ if (rows.length > 0) {
       {showPopup && (
         <div className="asset-popup-overlay">
           <div className="asset-popup-content">
-            <div className="asset-popup-header">New Asset</div>
+            <div className="asset-popup-header">
+              {isAddingAccessory ? "New Accessory" : "New Asset"}
+            </div>
             <button className="close-btn-addasset" onClick={togglePopup}>
               <MdOutlineCancel className="assetmain-close-popup-icon" />
             </button>
 
-            <div className="sticky-options">
+            {!isAddingAccessory && <div className="sticky-options">
               <button
                 className={selectedCategory === "System" ? "active" : ""}
                 onClick={() => handleCategoryChange("System")}
@@ -1122,9 +1433,9 @@ if (rows.length > 0) {
                 <Package className="icon" />
                 Others
               </button>
-            </div>
+            </div>}
 
-            {selectedCategory === "System" && (
+            {!isAddingAccessory && selectedCategory === "System" && (
               <div className="sticky-suboptions">
                 <button
                   className={selectedSubCategory === "Laptop" ? "active" : ""}
@@ -1152,7 +1463,7 @@ if (rows.length > 0) {
               </div>
             )}
 
-            {selectedCategory === "Furniture" && (
+            {!isAddingAccessory && selectedCategory === "Furniture" && (
               <div className="sticky-suboptions">
                 <button
                   className={selectedSubCategory === "Table" ? "active" : ""}
@@ -1186,7 +1497,7 @@ if (rows.length > 0) {
               </div>
             )}
 
-            {selectedCategory === "Equipment" && (
+            {!isAddingAccessory && selectedCategory === "Equipment" && (
               <div className="sticky-suboptions">
                 <button
                   className={
@@ -1209,11 +1520,11 @@ if (rows.length > 0) {
               </div>
             )}
 
-            {selectedSubCategory || selectedCategory === "Others" ? (
+            {isAddingAccessory || selectedSubCategory || selectedCategory === "Others" ? (
               <div className="asset-details-grid">
                 <div className="row">
                   <label>
-                    Asset Name{" "}
+                    {isAddingAccessory ? "Accessory Name" : "Asset Name"}{" "}
                     <span className="assets-required-asterisk">*</span>
                   </label>
                   <input
@@ -1250,7 +1561,7 @@ if (rows.length > 0) {
                 </div>
 
                 <div className="row" style={{ position: "relative" }}>
-                  <label>Assigned To</label>
+                  <label>Assign To</label>
                   <input
                     type="text"
                     placeholder="Enter Assignee Name"
@@ -1340,7 +1651,7 @@ if (rows.length > 0) {
                 (filteredAssets.length > 0 ? filteredAssets : sortedAssets).map(
                   (asset) => (
                     <tr
-                      key={asset.id}
+                      key={asset.asset_id}
                       style={{
                         backgroundColor: (() => {
                           try {
@@ -1590,7 +1901,9 @@ if (rows.length > 0) {
 
           <div className="assignpopup-overlay">
             <div className="assignpopup-content">
-              <h3>Assign Asset</h3>
+              <h3>
+                Assign {selectedAsset.category === "Accessories" ? "Accessory" : "Asset"}
+              </h3>
               <button
                 className="close-button-assign-asset"
                 onClick={closeAssignPopup}
@@ -1605,6 +1918,12 @@ if (rows.length > 0) {
                 + Add Row
               </button>
               <div className="assignpopup-buttons">
+                <button
+                  className="inventory-flow-btn"
+                  onClick={openInventoryTypePopup}
+                >
+                  Assign Asset / Accessory
+                </button>
                 <button className="assigncancel-btn" onClick={closeAssignPopup}>
                   Cancel
                 </button>
@@ -1623,57 +1942,59 @@ if (rows.length > 0) {
 
               {assignmentRowsByAsset[selectedAssetId]?.map((assignment, index) => (
   <div key={index} className="assetform-row">
-    <div style={{ position: "relative", width: "100%" }}>
-      <input
-        type="text"
-        placeholder="Assigned To"
-        value={assignment.assignedTo}
-        onChange={(e) => handleAssignedToInputChange(e, index)}
-        onBlur={() => handleBlurAssignPopup(index)}
-        disabled={index > 0}
-        className={`input-style ${
-          fieldErrors[index]?.assignedTo ? "error-border" : ""
-        }`}
-        autoComplete="off"
-      />
+    <div className="assignment-assignee-cell">
+      <div className="assignment-input-wrapper">
+        <input
+          type="text"
+          placeholder="Assigned To"
+          value={assignment.assignedTo}
+          onChange={(e) => handleAssignedToInputChange(e, index)}
+          onBlur={() => handleBlurAssignPopup(index)}
+          disabled={index > 0}
+          className={`input-style ${
+            fieldErrors[index]?.assignedTo ? "error-border" : ""
+          }`}
+          autoComplete="off"
+        />
 
-      {/* Suggestions only on the top (editable) row */}
-      {index === 0 && popupSuggestions[index]?.length > 0 && (
-        <ul
-          style={{
-            position: "absolute",
-            top: "100%",
-            left: "0px",
-            background: "#fff",
-            border: "1px solid #ccc",
-            zIndex: 9999,
-            width: "250px",
-            listStyle: "none",
-            padding: 0,
-            margin: 0,
-            maxHeight: "150px",
-            overflowY: "auto",
-            boxShadow: "0 4px 6px rgba(0, 0, 0, 0.1)",
-          }}
-        >
-          {popupSuggestions[index].map((emp, i) => (
-            <li
-              key={i}
-              onMouseDown={(e) => {
-                e.preventDefault();
-                handleSuggestionSelect(emp, index);
-              }}
-              style={{
-                padding: "8px",
-                cursor: "pointer",
-                borderBottom: "1px solid #eee",
-              }}
-            >
-              {emp.name} ({emp.employeeId || ""})
-            </li>
-          ))}
-        </ul>
-      )}
+        {index === 0 && popupSuggestions[index]?.length > 0 && (
+          <ul
+            style={{
+              position: "absolute",
+              top: "100%",
+              left: "0px",
+              background: "#fff",
+              border: "1px solid #ccc",
+              zIndex: 9999,
+              width: "250px",
+              listStyle: "none",
+              padding: 0,
+              margin: 0,
+              maxHeight: "150px",
+              overflowY: "auto",
+              boxShadow: "0 4px 6px rgba(0, 0, 0, 0.1)",
+            }}
+          >
+            {popupSuggestions[index].map((emp, i) => (
+              <li
+                key={i}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  handleSuggestionSelect(emp, index);
+                }}
+                style={{
+                  padding: "8px",
+                  cursor: "pointer",
+                  borderBottom: "1px solid #eee",
+                }}
+              >
+                {emp.name} ({emp.employeeId || ""})
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
     </div>
 
     <input
@@ -1731,6 +2052,188 @@ if (rows.length > 0) {
 ))}
             </div>
           </div>
+
+          {showInventoryTypePopup && (
+            <div className="inventory-flow-overlay">
+              <div className="inventory-flow-dialog">
+                <h3>Assign Asset or Accessory</h3>
+                <label htmlFor="inventory-type">Select item type</label>
+                <select
+                  id="inventory-type"
+                  value={inventoryType}
+                  onChange={(event) => setInventoryType(event.target.value)}
+                >
+                  <option value="">Choose asset or accessory</option>
+                  <option value="asset">Asset</option>
+                  <option value="accessory">Accessory</option>
+                </select>
+                <div className="inventory-flow-actions">
+                  <button
+                    className="assigncancel-btn"
+                    onClick={closeInventoryAssignment}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    className="assignsave-btn"
+                    onClick={continueInventoryAssignment}
+                    disabled={!inventoryType}
+                  >
+                    Continue
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {showInventoryAssignPopup && (
+            <div className="inventory-flow-overlay">
+              <div className="inventory-flow-dialog inventory-assignment-dialog">
+                <h3>
+                  Assign {inventoryType === "accessory" ? "Accessory" : "Asset"}
+                </h3>
+                <button
+                  className="close-button-assign-asset"
+                  onClick={closeInventoryAssignment}
+                  aria-label="Close"
+                >
+                  <MdOutlineCancel className="assign-close-popup-icon" />
+                </button>
+
+                <div className="inventory-assignment-fields">
+                  <label htmlFor="inventory-item">
+                    {inventoryType === "accessory" ? "Accessory" : "Asset"}
+                  </label>
+                  <select
+                    id="inventory-item"
+                    value={inventoryItemId}
+                    onChange={(event) => setInventoryItemId(event.target.value)}
+                  >
+                    <option value="">Select an unassigned item</option>
+                    {getAvailableInventory(inventoryType).map((item) => (
+                      <option key={item.asset_id} value={item.asset_id}>
+                        {item.asset_id} - {item.asset_name}
+                      </option>
+                    ))}
+                  </select>
+
+                  <label htmlFor="inventory-assignee">Assign to employee</label>
+                  <div className="inventory-assignee-input">
+                    <input
+                      id="inventory-assignee"
+                      type="text"
+                      value={
+                        typeof inventoryAssignee === "string"
+                          ? inventoryAssignee
+                          : inventoryAssignee?.name || ""
+                      }
+                      onChange={handleInventoryAssigneeChange}
+                      placeholder="Search employee"
+                      autoComplete="off"
+                    />
+                    {inventoryEmployeeSuggestions.length > 0 && (
+                      <ul className="inventory-employee-suggestions">
+                        {inventoryEmployeeSuggestions.map((employee) => (
+                          <li
+                            key={employee.employeeId}
+                            onMouseDown={(event) => {
+                              event.preventDefault();
+                              setInventoryAssignee(employee.name);
+                              setInventoryEmployeeId(employee.employeeId);
+                              setInventoryEmployeeSuggestions([]);
+                            }}
+                          >
+                            {employee.name} ({employee.employeeId})
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+
+                  <label htmlFor="inventory-start-date">Start date</label>
+                  <input
+                    id="inventory-start-date"
+                    type="date"
+                    value={inventoryStartDate}
+                    onChange={(event) =>
+                      setInventoryStartDate(event.target.value)
+                    }
+                  />
+
+                  <label htmlFor="inventory-return-date">Return date</label>
+                  <input
+                    id="inventory-return-date"
+                    type="date"
+                    value={inventoryReturnDate}
+                    onChange={(event) =>
+                      setInventoryReturnDate(event.target.value)
+                    }
+                  />
+
+                  <label htmlFor="inventory-comments">Comments</label>
+                  <textarea
+                    id="inventory-comments"
+                    value={inventoryComments}
+                    onChange={(event) =>
+                      setInventoryComments(event.target.value)
+                    }
+                    placeholder="Optional comments"
+                  />
+                </div>
+
+                <div className="inventory-assigned-overview">
+                  <section>
+                    <h4>Assets assigned to this employee</h4>
+                    {currentEmployeeInventory.assets.length > 0 ? (
+                      currentEmployeeInventory.assets.map((item) => (
+                        <div key={item.asset_id}>
+                          {item.asset_id} - {item.asset_name}
+                        </div>
+                      ))
+                    ) : (
+                      <p>No assets currently assigned.</p>
+                    )}
+                  </section>
+                  <section>
+                    <h4>Accessories assigned to this employee</h4>
+                    {currentEmployeeInventory.accessories.length > 0 ? (
+                      currentEmployeeInventory.accessories.map((item) => (
+                        <div key={item.asset_id}>
+                          {item.asset_id} - {item.asset_name}
+                        </div>
+                      ))
+                    ) : (
+                      <p>No accessories currently assigned.</p>
+                    )}
+                  </section>
+                </div>
+
+                <div className="inventory-flow-actions">
+                  <button
+                    className="assigncancel-btn"
+                    onClick={() => {
+                      setShowInventoryAssignPopup(false);
+                      setShowInventoryTypePopup(true);
+                    }}
+                  >
+                    Back
+                  </button>
+                  <button
+                    className="assigncancel-btn"
+                    onClick={closeInventoryAssignment}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    className="assignsave-btn"
+                    onClick={handleInventoryAssign}
+                  >
+                    Assign
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
 
           {showForm && (
             <div className="returndateform-container">

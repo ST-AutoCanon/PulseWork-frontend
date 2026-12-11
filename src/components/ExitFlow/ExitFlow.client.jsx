@@ -41,9 +41,13 @@ export default function ExitFlow() {
   const [form, setForm] = useState({
     reason: "",
     otherReason: "",
-    proposedLwd: "",
     comment: "",
   });
+  const [defaultLwdDays, setDefaultLwdDays] = useState(null);
+  const [defaultLwdLoading, setDefaultLwdLoading] = useState(true);
+  const [showDefaultLwdModal, setShowDefaultLwdModal] = useState(false);
+  const [defaultLwdDaysDraft, setDefaultLwdDaysDraft] = useState("");
+  const [savingDefaultLwd, setSavingDefaultLwd] = useState(false);
   const [withdrawReason, setWithdrawReason] = useState("");
   const [pendingData, setPendingData] = useState({ normal: [], withdraw: [] });
   const [resignedClearance, setResignedClearance] = useState([]);
@@ -89,6 +93,8 @@ export default function ExitFlow() {
     name: "",
     returnDate: "",
   });
+  const [assetReturnDate, setAssetReturnDate] = useState("");
+  const [assetReturnDateLoading, setAssetReturnDateLoading] = useState(false);
   const [exitCompleted, setExitCompleted] = useState(false);
   const [showClearanceModal, setShowClearanceModal] = useState(false);
   const [hrRatings, setHrRatings] = useState({
@@ -115,6 +121,7 @@ useEffect(() => {
     setErrorMessage("");
     try {
       await fetchSelfRequest();
+      await fetchDefaultLwdDays();
       await fetchTeamMembers();
     } catch (err) {
       setErrorMessage("Failed to load exit information.");
@@ -162,6 +169,26 @@ useEffect(() => {
       console.error("[SELF] Fetch failed:", err.message);
     }
   };
+  const fetchDefaultLwdDays = async () => {
+    setDefaultLwdLoading(true);
+    try {
+      const res = await axios.get(`${BACKEND_URL}/api/exit/default-lwd`, {
+        headers: {
+          "x-api-key": API_KEY,
+          "x-employee-id": employeeId,
+          "x-org-id": orgId,
+        },
+        withCredentials: true,
+      });
+      setDefaultLwdDays(res.data?.data?.days ?? null);
+    } catch (err) {
+      console.error("[EXIT] Failed to load default notice period:", err.message);
+      setDefaultLwdDays(null);
+      setErrorMessage("Failed to load the organization notice period.");
+    } finally {
+      setDefaultLwdLoading(false);
+    }
+  };
   const fetchClearanceItems = async (exitId) => {
     if (!exitId) return;
     try {
@@ -198,6 +225,31 @@ useEffect(() => {
     } catch (err) {
       console.error("[CLEARANCE] Fetch failed:", err.message);
       setErrorMessage("Failed to load clearance items");
+    }
+  };
+  const fetchAssetReturnDate = async (exitId) => {
+    setAssetReturnDateLoading(true);
+    setAssetReturnDate("");
+    try {
+      const res = await axios.get(
+        `${BACKEND_URL}/api/clearance/${exitId}/asset-return-date`,
+        {
+          headers: {
+            "x-api-key": API_KEY,
+            "x-employee-id": employeeId,
+            "x-org-id": orgId,
+          },
+          withCredentials: true,
+        },
+      );
+      const returnDate = res.data?.data?.returnDate;
+      if (!returnDate) throw new Error("Asset return date was not provided");
+      setAssetReturnDate(returnDate);
+      setNewAssetForm((current) => ({ ...current, returnDate }));
+    } catch (err) {
+      setErrorMessage(err.response?.data?.error || err.message || "Failed to calculate the asset return date");
+    } finally {
+      setAssetReturnDateLoading(false);
     }
   };
   const [showResignationForm, setShowResignationForm] = useState(false);
@@ -378,7 +430,7 @@ useEffect(() => {
     showAlert("Employee has been directly exited successfully", "Success", "success");
     setShowDirectExitModal(false);
     setDirectExitForm({ employeeId: "", hr_final_lwd: "", hr_rating: "", hr_evaluation_comments: "", reason: "Direct Exit by HR" });
-   
+    
     await fetchAllTeamRequests(); // refresh list
   } catch (err) {
     showAlert(err.response?.data?.error || "Failed to perform direct exit", "Error", "error");
@@ -654,7 +706,7 @@ useEffect(() => {
 //   });
 
 //   if (selectedRequest.type === "clearance" || selectedRequest.final_outcome === "RESIGNED") {
-   
+    
 //     // FIXED: Extract only YYYY-MM-DD part for date input
 //     let finalLwdValue = "";
 
@@ -670,10 +722,10 @@ useEffect(() => {
 //     const ratingValue = selectedRequest.hr_rating || "";
 //     const commentsValue = selectedRequest.hr_evaluation_comments || selectedRequest.hr_comments || "";
 
-//     console.log("[CLEARANCE DEBUG] Final values being set:", {
-//       finalLwd: finalLwdValue,
-//       rating: ratingValue,
-//       comments: commentsValue
+//     console.log("[CLEARANCE DEBUG] Final values being set:", { 
+//       finalLwd: finalLwdValue, 
+//       rating: ratingValue, 
+//       comments: commentsValue 
 //     });
 
 //     setTimeout(() => {
@@ -688,7 +740,7 @@ useEffect(() => {
 //     setRecommendedLwd("");
 //     setLeavePolicy("");
 //   }
-// }, [selectedRequest]);  
+// }, [selectedRequest]);   
 
 // Replace the entire date extraction block inside the useEffect with this:
 
@@ -712,13 +764,13 @@ useEffect(() => {
   });
 
   if (selectedRequest.type === "clearance" || selectedRequest.final_outcome === "RESIGNED") {
-   
+    
     let finalLwdValue = "";
 
     // Helper function to safely extract YYYY-MM-DD without timezone shift
     const extractDateOnly = (dateStr) => {
       if (!dateStr) return "";
-     
+      
       // Method 1: Use Date object and format manually (most reliable)
       const date = new Date(dateStr);
       if (isNaN(date.getTime())) return "";
@@ -726,7 +778,7 @@ useEffect(() => {
       const year = date.getFullYear();
       const month = String(date.getMonth() + 1).padStart(2, '0');
       const day = String(date.getDate()).padStart(2, '0');
-     
+      
       return `${year}-${month}-${day}`;
     };
 
@@ -740,13 +792,13 @@ useEffect(() => {
     }
 
     const ratingValue = selectedRequest.hr_rating || "";
-    const commentsValue = selectedRequest.hr_evaluation_comments ||
+    const commentsValue = selectedRequest.hr_evaluation_comments || 
                          selectedRequest.hr_comments || "";
 
-    console.log("[CLEARANCE DEBUG] Final values being set:", {
-      finalLwd: finalLwdValue,
-      rating: ratingValue,
-      comments: commentsValue
+    console.log("[CLEARANCE DEBUG] Final values being set:", { 
+      finalLwd: finalLwdValue, 
+      rating: ratingValue, 
+      comments: commentsValue 
     });
 
     // Use setTimeout to avoid React batching issues with modal
@@ -797,19 +849,52 @@ useEffect(() => {
       setLoading(false);
     }
   };
+  const saveDefaultLwdDays = async () => {
+    const days = Number(defaultLwdDaysDraft);
+    if (!Number.isSafeInteger(days) || days < 1 || days > 36500) {
+      showAlert("Enter a whole number between 1 and 36500 days.", "Invalid Notice Period", "warning");
+      return;
+    }
+
+    setSavingDefaultLwd(true);
+    try {
+      const res = await axios.put(
+        `${BACKEND_URL}/api/exit/default-lwd`,
+        { days },
+        {
+          headers: {
+            "x-api-key": API_KEY,
+            "x-employee-id": employeeId,
+            "x-org-id": orgId,
+          },
+          withCredentials: true,
+        },
+      );
+      setDefaultLwdDays(res.data?.data?.days ?? days);
+      setShowDefaultLwdModal(false);
+      showAlert("Default notice period saved successfully.", "Saved", "success");
+    } catch (err) {
+      const message =
+        err.response?.data?.error || err.message || "Failed to save the default notice period.";
+      showAlert(message, "Save Failed", "error");
+    } finally {
+      setSavingDefaultLwd(false);
+    }
+  };
+
   const handleApply = async () => {
   // ── Reset previous global error (optional)
   setErrorMessage("");
+    if (!defaultLwdDays) {
+      showAlert("The organization has not configured a default notice period. Please contact your administrator.", "Notice Period Not Set", "warning");
+      return;
+    }
   if (!form.reason) {
     showAlert("Please select a reason for leaving", "Missing Information", "warning");
     return;
   }
   if (form.reason === "Other" && !form.otherReason.trim()) {
     showAlert("Please specify the other reason", "Missing Information", "warning");
-    return;
-  }
-  if (!form.proposedLwd) {
-    showAlert("Please select your proposed Last Working Day", "Missing Date", "warning");
     return;
   }
   setLoading(true);
@@ -819,7 +904,6 @@ useEffect(() => {
       {
         reason: form.reason,
         otherReason: form.reason === "Other" ? form.otherReason : null,
-        proposedLwd: form.proposedLwd,
         comment: form.comment,
       },
      {
@@ -833,7 +917,7 @@ useEffect(() => {
     );
     showAlert("Resignation request submitted successfully", "Success", "success");
     fetchSelfRequest();
-    setForm({ reason: "", otherReason: "", proposedLwd: "", comment: "" });
+    setForm({ reason: "", otherReason: "", comment: "" });
     setShowResignationForm(false); // ← nice UX: close form after success
   } catch (err) {
     const msg =
@@ -878,7 +962,7 @@ useEffect(() => {
 
 const fetchAllActiveEmployees = async () => {
   if (!isHr && !isAdmin) return;
- 
+  
   setLoadingActiveEmployees(true);
   try {
     const res = await axios.get(`${BACKEND_URL}/api/exit/all-active-employees`, {
@@ -1052,7 +1136,7 @@ const handleReviewAction = async (reviewType, action) => {
           methodPayload = { ...payload, status: action };
         }
       }
-    }
+    } 
     else if (reviewType === "withdrawal") {
       if (isTeamTab) {
         // Supervisor action on withdrawal
@@ -1217,7 +1301,7 @@ const filteredAllTeamRequests = allTeamRequests.filter((req) => {
                   {selfRequest.withdrawal_requested_at ? (
                     // ── WITHDRAWAL IN PROGRESS ────────────────────────────────
                     <>
-     
+      
                       <h2 className="exf-title">Withdrawal Request In Progress</h2>
                       <div className="withdrawal-focused-card bg-white p-6 rounded-lg border border-gray-200 shadow-sm">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -1434,6 +1518,7 @@ const filteredAllTeamRequests = allTeamRequests.filter((req) => {
                                   if (selfRequest?.id) {
                                     console.log("[EMPLOYEE] Fetching items for exit ID:", selfRequest.id);
                                     await fetchClearanceItems(selfRequest.id);
+                                    await fetchAssetReturnDate(selfRequest.id);
                                     console.log("[EMPLOYEE] Items fetched successfully");
                                   } else {
                                     console.error("[EMPLOYEE] selfRequest.id not available!");
@@ -1540,17 +1625,24 @@ const filteredAllTeamRequests = allTeamRequests.filter((req) => {
                                   />
                                 </div>
                               )}
-                              <div className="exf-form-group">
-                                <label className="exf-form-label exf-form-label--required">
-                                  Proposed Last Working Day
-                                </label>
-                                <input
-                                  type="date"
-                                  className="exf-form-input"
-                                  value={form.proposedLwd}
-                                  onChange={(e) => setForm({ ...form, proposedLwd: e.target.value })}
-                                  required
-                                />
+                              <div className="exf-form-group exf-form-group--full">
+                                <span className="exf-form-label">Your Notice Period</span>
+                                {defaultLwdLoading ? (
+                                  <p className="exf-help-text">Loading your organization notice period...</p>
+                                ) : defaultLwdDays ? (
+                                  <div className="rounded-lg border border-blue-200 bg-blue-50 p-4">
+                                    <p className="text-sm text-blue-900">
+                                      You are required to serve <strong>{defaultLwdDays} {defaultLwdDays === 1 ? "day" : "days"}</strong> notice.
+                                    </p>
+                                    <p className="mt-1 text-sm text-blue-800">
+                                      Your proposed last working day will be calculated automatically, skipping Sundays and holidays.
+                                    </p>
+                                  </div>
+                                ) : (
+                                  <p className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                                    The default notice period has not been configured. Please contact your administrator before submitting a request.
+                                  </p>
+                                )}
                               </div>
                               <div className="exf-form-group exf-form-group--full">
                                 <label className="exf-form-label">Additional Comments (optional)</label>
@@ -1576,7 +1668,7 @@ const filteredAllTeamRequests = allTeamRequests.filter((req) => {
                                 type="button"
                                 className="exf-btn exf-btn--primary"
                                 onClick={handleApply}
-                                disabled={loading}
+                                disabled={loading || defaultLwdLoading || !defaultLwdDays}
                               >
                                 {loading ? "Submitting..." : "Submit Resignation"}
                               </button>
@@ -1606,7 +1698,7 @@ const filteredAllTeamRequests = allTeamRequests.filter((req) => {
                  <div className="exf-team-panel">
   <div className="flex justify-between items-center mb-4">
     <h2 className="exf-panel-title">Exit & Withdrawal Requests from My Team</h2>
-   
+    
     <div className="relative w-72">
       <input
         type="text"
@@ -1879,6 +1971,19 @@ const filteredAllTeamRequests = allTeamRequests.filter((req) => {
         className="btn btn-danger px-6 py-2.5 flex items-center gap-2 whitespace-nowrap"
       >
          Direct Exit
+      </button>
+    )}
+
+    {isAdmin && (
+      <button
+        type="button"
+        onClick={() => {
+          setDefaultLwdDaysDraft(defaultLwdDays == null ? "" : String(defaultLwdDays));
+          setShowDefaultLwdModal(true);
+        }}
+        className="btn btn-primary px-6 py-2.5 whitespace-nowrap"
+      >
+        Set Default LWD
       </button>
     )}
 
@@ -2285,7 +2390,7 @@ const finalLwdValue = req.hr_final_lwd || req.final_lwd || req.proposed_lwd || "
                     ? "Withdrawal Review"
                     : "Clearance Review"}
                 </h3>
-                <button
+                <button 
                   className="modal-close-btn"
                   onClick={() => {
                     setSelectedRequest(null);
@@ -2333,7 +2438,7 @@ const finalLwdValue = req.hr_final_lwd || req.final_lwd || req.proposed_lwd || "
                         <div className="info-label">Resignation Reason</div>
                         <div className="reason-content">
                           {selectedRequest.reason || "—"}
-                          {selectedRequest.reason === "Other" && selectedRequest.other_reason &&
+                          {selectedRequest.reason === "Other" && selectedRequest.other_reason && 
                             ` (${selectedRequest.other_reason})`}
                         </div>
                       </div>
@@ -2350,12 +2455,12 @@ const finalLwdValue = req.hr_final_lwd || req.final_lwd || req.proposed_lwd || "
                       <div className="info-card small-info">
                         <div className="info-label">Proposed LWD</div>
                         <div className="info-value">
-                          {selectedRequest.proposed_lwd
+                          {selectedRequest.proposed_lwd 
                             ? new Date(selectedRequest.proposed_lwd).toLocaleDateString("en-GB", {
                                 day: "2-digit",
                                 month: "short",
                                 year: "numeric",
-                              })
+                              }) 
                             : "—"}
                         </div>
                       </div>
@@ -2454,7 +2559,7 @@ const finalLwdValue = req.hr_final_lwd || req.final_lwd || req.proposed_lwd || "
     <div className="section-block">
       <div className="flex justify-between items-center mb-4">
         <h4 className="section-title">Knowledge Transfer Plans</h4>
-       
+        
         {/* Add KT Button - ONLY visible to the employee themselves (not for supervisor review) */}
         {selectedRequest.employee_id === employeeId && (
           <button
@@ -2508,7 +2613,7 @@ const finalLwdValue = req.hr_final_lwd || req.final_lwd || req.proposed_lwd || "
   <span className="status-label">Status:</span>
   <span className="status-value font-medium">
     {kt.status?.trim() || "Pending"}
-   
+    
   </span>
 </div>
 
@@ -2552,9 +2657,9 @@ const finalLwdValue = req.hr_final_lwd || req.final_lwd || req.proposed_lwd || "
                     />
                     <span className="font-medium">HR Approved</span>
                   </label>
-                 
+                  
                 )}
-               
+                
               </div>
 
               {/* Edit KT Button - ONLY for the employee themselves */}
@@ -3015,6 +3120,8 @@ const finalLwdValue = req.hr_final_lwd || req.final_lwd || req.proposed_lwd || "
           setNewKtForm={setNewKtForm}
           newAssetForm={newAssetForm}
           setNewAssetForm={setNewAssetForm}
+          assetReturnDate={assetReturnDate}
+          assetReturnDateLoading={assetReturnDateLoading}
           isHr={isHr || isAdmin}
           viewFile={viewFile}
           startEditKt={startEditKt}
@@ -3023,6 +3130,71 @@ const finalLwdValue = req.hr_final_lwd || req.final_lwd || req.proposed_lwd || "
         />
       </div>
       {/* Direct Exit Modal */}
+{showDefaultLwdModal && createPortal(
+  <div className="exf-modal-backdrop">
+    <div
+      className="exf-modal-content"
+      style={{ maxWidth: "520px" }}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="default-lwd-modal-title"
+    >
+      <div className="exf-kt-modal-header">
+        <h3 id="default-lwd-modal-title" className="exf-kt-modal-title">Set Default LWD</h3>
+        <button
+          type="button"
+          onClick={() => setShowDefaultLwdModal(false)}
+          className="exf-kt-modal-close"
+          aria-label="Close"
+          disabled={savingDefaultLwd}
+        >
+          ×
+        </button>
+      </div>
+      <div className="exf-kt-modal-body space-y-5">
+        <div>
+          <label htmlFor="default-lwd-days" className="exf-form-label">
+            Default notice period (days)
+          </label>
+          <input
+            id="default-lwd-days"
+            type="number"
+            min="1"
+            max="36500"
+            step="1"
+            className="exf-form-input"
+            value={defaultLwdDaysDraft}
+            onChange={(event) => setDefaultLwdDaysDraft(event.target.value)}
+            placeholder="For example, 90"
+            autoFocus
+          />
+          <p className="exf-help-text mt-2">
+            Employees will see this notice period and their proposed LWD will be calculated automatically.
+          </p>
+        </div>
+        <div className="flex justify-end gap-3">
+          <button
+            type="button"
+            className="exf-btn exf-btn--secondary"
+            onClick={() => setShowDefaultLwdModal(false)}
+            disabled={savingDefaultLwd}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="exf-btn exf-btn--primary"
+            onClick={saveDefaultLwdDays}
+            disabled={savingDefaultLwd}
+          >
+            {savingDefaultLwd ? "Saving..." : "Save"}
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>,
+  document.body,
+)}
 {/* Direct Exit Modal - Active Employees Only */}
 {showDirectExitModal && createPortal(
   <div className="exf-modal-backdrop">

@@ -27,6 +27,8 @@ export default function ClearanceModal({
   setNewKtForm,
   newAssetForm,
   setNewAssetForm,
+  assetReturnDate,
+  assetReturnDateLoading,
   isHr = false,
   viewFile,
   downloadFile,
@@ -409,8 +411,15 @@ const getStatusColor = (status) => {
             {!exitCompleted && (
               <button
                 className="exf-clearance-add-btn"
-                onClick={() => (activeTab === "kt" ? setShowKTModal(true) : setShowAddAssetModal(true))}
-                disabled={loading}
+                onClick={() => {
+                  if (activeTab === "kt") {
+                    setShowKTModal(true);
+                  } else {
+                    setNewAssetForm({ name: "", returnDate: assetReturnDate || "" });
+                    setShowAddAssetModal(true);
+                  }
+                }}
+                disabled={loading || (activeTab === "assets" && (assetReturnDateLoading || !assetReturnDate))}
               >
                 + Add {activeTab === "kt" ? "KT Plan" : "Asset"}
               </button>
@@ -655,7 +664,7 @@ const getStatusColor = (status) => {
                 <input
                   type="date"
                   value={newAssetForm.returnDate}
-                  onChange={(e) => setNewAssetForm({ ...newAssetForm, returnDate: e.target.value })}
+                  readOnly
                   style={{
                     width: "100%",
                     padding: "0.5rem",
@@ -664,6 +673,11 @@ const getStatusColor = (status) => {
                   }}
                   disabled={isSavingAsset}
                 />
+                <p className="exf-help-text mt-2">
+                  {assetReturnDateLoading
+                    ? "Calculating the return deadline..."
+                    : "Assets must be returned one day before your last working day. If that date is a Sunday or holiday, the deadline moves to the previous eligible day."}
+                </p>
               </div>
             </div>
             <div className="exf-clearance-modal-footer">

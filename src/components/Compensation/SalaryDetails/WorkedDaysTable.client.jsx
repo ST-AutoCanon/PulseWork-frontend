@@ -30,14 +30,80 @@ function formatDayCount(value) {
   });
 }
 
-function DailyAttendanceDetails({ attendance, expanded, onToggle }) {
-  const dailyStatus = attendance?.dailyStatus || [];
-  const absenceAndLeaveStatus = dailyStatus.filter(
-    ({ status }) =>
-      status === "Absent" ||
-      status === "Approved Leave" ||
-      status === "Pending Leave",
+function getDailyAttendanceDays(attendance) {
+  return [...(attendance?.dailyStatus || [])].sort((first, second) =>
+    String(first.date || "").localeCompare(String(second.date || "")),
   );
+}
+
+const CORE_ATTENDANCE_STATUSES = [
+  "Present",
+  "Absent",
+  "Approved Leave",
+  "Pending Leave",
+];
+
+function getAttendanceStatusLabel(status) {
+  return status === "Pending Leave" ? "Pending Leave for Approval" : status;
+}
+
+function getAttendanceStatusOptions(attendance) {
+  const statuses = new Set(CORE_ATTENDANCE_STATUSES);
+  getDailyAttendanceDays(attendance).forEach((day) => {
+    statuses.add(day.status || "Unknown status");
+  });
+  return [...statuses];
+}
+
+function formatAttendanceStatusSummary(attendance, status) {
+  const matchingDays = getDailyAttendanceDays(attendance).filter(
+    (day) => (day.status || "Unknown status") === status,
+  );
+  const fallbackDayCount = matchingDays.reduce((total, day) => {
+    if (status === "Approved Leave") {
+      return total + Number(day.leaveDays ?? 1);
+    }
+    if (status === "Pending Leave") {
+      return total + Number(day.pendingLeaveDays ?? 1);
+    }
+    return total + 1;
+  }, 0);
+
+  let dayCount = fallbackDayCount;
+  if (status === "Present" && attendance?.workedDays != null) {
+    dayCount = Number(attendance.workedDays);
+  } else if (status === "Absent" && attendance?.absentDays != null) {
+    dayCount = Number(attendance.absentDays);
+  } else if (
+    status === "Approved Leave" &&
+    attendance?.approvedLeaveDays != null
+  ) {
+    dayCount = Number(attendance.approvedLeaveDays);
+  } else if (
+    status === "Pending Leave" &&
+    attendance?.pendingLeaveDays != null
+  ) {
+    dayCount = Number(attendance.pendingLeaveDays);
+  }
+
+  const dates = matchingDays.map((day) => {
+    const punchDetails = [
+      day.punchIn ? `In ${day.punchIn}` : "",
+      day.punchOut ? `Out ${day.punchOut}` : "",
+    ].filter(Boolean);
+    const date = formatDate(day.date);
+    return punchDetails.length
+      ? `${date} (${punchDetails.join(", ")})`
+      : date;
+  });
+
+  return `${formatDayCount(dayCount)} days | Dates: ${
+    dates.length ? dates.join(", ") : "None"
+  }`;
+}
+
+function DailyAttendanceDetails({ attendance, expanded, onToggle }) {
+  const statusSummaries = getAttendanceStatusOptions(attendance);
   return (
     <div className="sd-worked-days-daily-details">
       <div className="sd-worked-days-attendance-summary">
@@ -54,30 +120,12 @@ function DailyAttendanceDetails({ attendance, expanded, onToggle }) {
       </div>
       {expanded && (
         <div className="sd-worked-days-daily-list">
-          <strong>
-            Leaves: {formatDayCount(attendance?.approvedLeaveDays)} approved,{" "}
-            {formatDayCount(attendance?.pendingLeaveDays)} pending | Absent:{" "}
-            {formatDayCount(attendance?.absentDays)}
-          </strong>
-          {absenceAndLeaveStatus.length ? (
-            absenceAndLeaveStatus.map(
-              ({ date, status, leaveDays, pendingLeaveDays }) => {
-                const leaveDayCount =
-                  status === "Approved Leave" ? leaveDays : pendingLeaveDays;
-                const leaveText =
-                  status === "Absent"
-                    ? ""
-                    : ` (${formatDayCount(leaveDayCount)} leave day${Number(leaveDayCount) === 1 ? "" : "s"})`;
-                return (
-                  <div key={date}>
-                    {formatDate(date)}: {status}{leaveText}
-                  </div>
-                );
-              },
-            )
-          ) : (
-            <div>No absent or leave records</div>
-          )}
+          {statusSummaries.map((status) => (
+            <div key={status}>
+              <strong>{getAttendanceStatusLabel(status)}:</strong>{" "}
+              {formatAttendanceStatusSummary(attendance, status)}
+            </div>
+          ))}
         </div>
       )}
     </div>
@@ -185,6 +233,18 @@ export default function WorkedDaysTable({
   const downloadSelectedExcel = () => {
     if (!selectedEmployees.length) return;
 
+    const attendanceStatuses = new Set(CORE_ATTENDANCE_STATUSES);
+    selectedEmployees.forEach((employee) => {
+      getDailyAttendanceDays(
+        rowsByEmployee.get(String(employee.employee_id)),
+      ).forEach((day) => {
+        attendanceStatuses.add(day.status || "Unknown status");
+      });
+    });
+    const attendanceDetailStatuses = [...attendanceStatuses];
+    const attendanceDetailHeaders = attendanceDetailStatuses.map(
+      (status) => `${getAttendanceStatusLabel(status)} Days & Dates`,
+    );
     const headers = [
       "ID", "Employee Name", "Annual CTC", "Basic Salary", "HRA", "LTA",
       "Other Allowances", "Incentives", "Overtime", "Statutory Bonus", "Bonus",
@@ -195,11 +255,12 @@ export default function WorkedDaysTable({
       "Late Login Amount", "Approved Leave Count (LOP Days)", "LOP Deduction",
       "Miss Punch Out Eligible Count (Total Violations)", "Miss Punch Out Amount",
       "Less Login Hours Eligible Count (Total Violations)", "Less Login Hours Amount",
-      "Approved LOP Days", "Absent Days", "Absent Amount (Not Deducted)",
+      "Absent Days", "Absent Amount (Not Deducted)",
       "Net Salary After Attendance Deductions",
-      "Pending Leave Days", "Pending Amount (Not Deducted)",
+      "Pending Leave for Approval", "Pending Amount (Not Deducted)",
       "Payroll Period", "Period Working Days", "Worked Days",
-      "Current Month Calendar Days", "Daily Attendance Details",
+      "Current Month Calendar Days",
+      ...attendanceDetailHeaders,
     ];
     const summaryRows = selectedEmployees.map((employee) => {
       const attendance = rowsByEmployee.get(String(employee.employee_id));
@@ -246,7 +307,6 @@ export default function WorkedDaysTable({
         Number(deductions.missPunchOut?.amount || 0),
         count(deductions.lessLoginHours),
         Number(deductions.lessLoginHours?.amount || 0),
-        Number(salary?.lopDays ?? deductions.approvedLopDays ?? 0),
         Number(attendance?.absentDays || 0),
         Number(salary?.absentAmount || 0),
         Number(salary?.adjustedNetSalary || 0),
@@ -256,13 +316,16 @@ export default function WorkedDaysTable({
         Number(attendance?.totalWorkingDays || 0),
         Number(attendance?.workedDays || 0),
         Number(monthlyCalendarDays || 0),
-        `Absent: ${formatDayCount(attendance?.absentDays)} days`,
+        ...attendanceDetailStatuses.map((status) =>
+          formatAttendanceStatusSummary(attendance, status),
+        ),
       ];
     });
     const summarySheet = XLSX.utils.aoa_to_sheet([headers, ...summaryRows]);
-    summarySheet["!cols"] = headers.map((header) => ({
-      wch: Math.min(Math.max(header.length + 2, 14), 34),
-    }));
+    summarySheet["!cols"] = headers.map((header) => {
+      if (header.endsWith("Days & Dates")) return { wch: 48 };
+      return { wch: Math.min(Math.max(header.length + 2, 14), 34) };
+    });
     summarySheet["!autofilter"] = {
       ref: XLSX.utils.encode_range({
         s: { r: 0, c: 0 },
@@ -275,14 +338,18 @@ export default function WorkedDaysTable({
     ];
     const attendanceRows = selectedEmployees.flatMap((employee) => {
       const attendance = rowsByEmployee.get(String(employee.employee_id));
-      const dailyStatus = attendance?.dailyStatus || [];
+      const dailyStatus = getDailyAttendanceDays(attendance);
       return dailyStatus.length
         ? dailyStatus.map((day) => [
             employee.employee_id,
             employee.full_name || "N/A",
             formatDate(day.date),
             day.status,
-            Number(day.leaveDays || 0),
+            Number(
+              day.status === "Pending Leave"
+                ? day.pendingLeaveDays || 0
+                : day.leaveDays || 0,
+            ),
             day.punchIn || "",
             day.punchOut || "",
           ])
@@ -378,11 +445,10 @@ export default function WorkedDaysTable({
                 <th>Miss Punch Out Amount</th>
                 <th>Less Login Hours Eligible Count (Total Violations)</th>
                 <th>Less Login Hours Amount</th>
-                <th>Approved LOP Days</th>
                 <th>Absent Days</th>
                 <th>Absent Amount (Not Deducted)</th>
                 <th>Net Salary After Attendance Deductions</th>
-                <th>Pending Leave Days</th>
+                <th>Pending Leave for Approval</th>
                 <th>Pending Amount (Not Deducted)</th>
                 <th>Payroll Period</th>
                 <th>Period Working Days</th>
@@ -447,11 +513,6 @@ export default function WorkedDaysTable({
                     </td>
                     <DeductionCells deduction={deductions.missPunchOut} />
                     <DeductionCells deduction={deductions.lessLoginHours} />
-                    <td className="sd-align-right">
-                      {formatDayCount(
-                        salary?.lopDays ?? deductions.approvedLopDays ?? 0,
-                      )}
-                    </td>
                     <td className="sd-align-right">
                       {formatDayCount(attendance?.absentDays)}
                     </td>

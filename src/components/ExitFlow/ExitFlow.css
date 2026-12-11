@@ -4980,3 +4980,8 @@
 .exf-search-input::placeholder {
   color: #9ca3af;
 }
+.exf-default-lwd-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}

@@ -1974,7 +1974,7 @@ const filteredAllTeamRequests = allTeamRequests.filter((req) => {
       </button>
     )}
 
-    {isAdmin && (
+    {(isHr || isAdmin) && (
       <button
         type="button"
         onClick={() => {
@@ -3172,7 +3172,7 @@ const finalLwdValue = req.hr_final_lwd || req.final_lwd || req.proposed_lwd || "
             Employees will see this notice period and their proposed LWD will be calculated automatically.
           </p>
         </div>
-        <div className="flex justify-end gap-3">
+        <div className="exf-default-lwd-actions">
           <button
             type="button"
             className="exf-btn exf-btn--secondary"

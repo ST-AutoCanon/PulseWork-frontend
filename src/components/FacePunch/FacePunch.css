@@ -12,27 +12,49 @@
 
 .face-punch-ui {
   display: grid;
+
   grid-template-columns:
     minmax(125px, 0.82fr)
     minmax(0, 2.35fr)
     minmax(145px, 1fr);
 
-  width: 100%;
-  height: 100dvh;
-  max-width: none;
-  max-height: none;
+  grid-template-rows: minmax(0, 1fr);
 
-  aspect-ratio: auto;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+
+  min-width: 0;
+  min-height: 0;
+
+  max-width: 100%;
+  max-height: 100dvh;
 
   margin: 0;
-  border-radius: 0;
+  padding: 0;
 
+  border-radius: 0;
   background: #0d1b2a;
+
   overflow: hidden;
   box-shadow: none;
 
   position: relative;
+}
+
+/* All panels */
+
+.face-punch-ui > .panel {
+  min-width: 0;
   min-height: 0;
+
+  width: 100%;
+  height: 100%;
+
+  max-width: 100%;
+  max-height: 100%;
+
+  overflow: hidden;
 }
 
 /* ==========================================
@@ -46,7 +68,7 @@
     #0d2137 100%
   );
 
-  padding: clamp(10px, 1.5vw, 20px);
+  padding: clamp(8px, 1.2vw, 18px);
 
   display: flex;
   flex-direction: column;
@@ -54,7 +76,10 @@
   justify-content: flex-start;
 
   color: #fff;
+
   min-width: 0;
+  min-height: 0;
+
   overflow: hidden;
 }
 
@@ -62,9 +87,12 @@
   display: flex;
   justify-content: center;
   align-items: center;
+
   width: 100%;
 
-  margin-bottom: clamp(12px, 2vh, 25px);
+  flex-shrink: 0;
+
+  margin-bottom: clamp(10px, 1.5vh, 20px);
 }
 
 .brand-logo {
@@ -72,6 +100,8 @@
 
   width: clamp(42px, 5vw, 66px);
   height: clamp(42px, 5vw, 66px);
+
+  max-width: 100%;
 
   border-radius: 50%;
   object-fit: contain;
@@ -85,37 +115,51 @@
 
 .time-block {
   text-align: center;
+
   width: 100%;
 
-  margin-bottom: clamp(12px, 2vh, 22px);
+  flex-shrink: 0;
+
+  margin-bottom: clamp(10px, 1.5vh, 20px);
 }
 
 .big-time {
   font-size: clamp(20px, 2.5vw, 32px);
+
   font-weight: 700;
   letter-spacing: -0.5px;
   line-height: 1.1;
+
   white-space: nowrap;
 }
 
 .date {
   font-size: clamp(9px, 1vw, 13px);
+
   opacity: 0.75;
+
   margin-top: 6px;
+
   line-height: 1.4;
 }
 
 .slogan {
   font-size: clamp(10px, 1.1vw, 13px);
+
   font-weight: 400;
   opacity: 0.75;
+
   line-height: 1.5;
 
   text-align: center;
 
   margin-top: auto;
-  padding: 0 3px;
+
+  padding: 0 3px 4px;
+
   overflow-wrap: anywhere;
+
+  max-width: 100%;
 }
 
 /* ==========================================
@@ -124,6 +168,7 @@
 
 .center-panel {
   position: relative;
+
   background: #05090e;
 
   display: flex;
@@ -132,6 +177,10 @@
 
   min-width: 0;
   min-height: 0;
+
+  width: 100%;
+  height: 100%;
+
   overflow: hidden;
 }
 
@@ -141,7 +190,11 @@
   width: 100%;
   height: 100%;
 
+  min-width: 0;
+  min-height: 0;
+
   overflow: hidden;
+
   background: #000;
 }
 
@@ -150,6 +203,7 @@
   height: 100%;
 
   object-fit: cover;
+
   display: block;
 }
 
@@ -165,7 +219,9 @@
   pointer-events: none;
 }
 
-/* Face guide */
+/* ==========================================
+   FACE GUIDE
+========================================== */
 
 .face-guide {
   position: absolute;
@@ -196,32 +252,40 @@
 .corner.tl {
   top: 0;
   left: 0;
+
   border-right: none;
   border-bottom: none;
+
   border-radius: 5px 0 0 0;
 }
 
 .corner.tr {
   top: 0;
   right: 0;
+
   border-left: none;
   border-bottom: none;
+
   border-radius: 0 5px 0 0;
 }
 
 .corner.bl {
   bottom: 0;
   left: 0;
+
   border-right: none;
   border-top: none;
+
   border-radius: 0 0 0 5px;
 }
 
 .corner.br {
   bottom: 0;
   right: 0;
+
   border-left: none;
   border-top: none;
+
   border-radius: 0 0 5px 0;
 }
 
@@ -238,9 +302,11 @@
   transform: translateX(-50%);
 
   background: rgba(0, 200, 83, 0.94);
+
   color: white;
 
   padding: 10px 16px;
+
   border-radius: 12px;
 
   text-align: center;
@@ -251,6 +317,8 @@
 
   width: max-content;
   max-width: 90%;
+
+  z-index: 5;
 }
 
 .success-check {
@@ -280,6 +348,7 @@
 .success-name {
   font-size: 16px;
   font-weight: 700;
+
   margin: 3px 0;
 }
 
@@ -307,7 +376,7 @@
 .right-panel {
   background: #0a1628;
 
-  padding: clamp(8px, 1.2vw, 16px);
+  padding: clamp(7px, 1vw, 14px);
 
   color: white;
 
@@ -316,14 +385,23 @@
 
   min-width: 0;
   min-height: 0;
+
+  width: 100%;
+  height: 100%;
+
   overflow: hidden;
 }
 
 .recent-title {
   font-size: clamp(11px, 1.25vw, 14px);
+
   font-weight: 600;
 
-  margin-bottom: clamp(8px, 1.5vh, 14px);
+  margin: 0 0 clamp(6px, 1vh, 12px);
+
+  padding: 3px 0;
+
+  flex-shrink: 0;
 
   opacity: 0.9;
   text-align: center;
@@ -333,13 +411,19 @@
   display: flex;
   flex-direction: column;
 
-  gap: clamp(5px, 1vh, 10px);
+  gap: clamp(5px, 0.8vh, 9px);
 
   overflow-y: auto;
   overflow-x: hidden;
 
   flex: 1;
   min-height: 0;
+  min-width: 0;
+
+  padding: 0 2px 4px 0;
+
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
 }
 
 .recent-list::-webkit-scrollbar {
@@ -351,6 +435,10 @@
   border-radius: 5px;
 }
 
+.recent-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
 .recent-item {
   display: flex;
   align-items: center;
@@ -359,12 +447,14 @@
 
   background: rgba(255, 255, 255, 0.06);
 
-  padding: clamp(5px, 0.7vw, 8px);
+  padding: clamp(5px, 0.6vw, 8px);
+
   border-radius: 8px;
 
   transition: background 0.2s;
 
   min-width: 0;
+  flex-shrink: 0;
 }
 
 .recent-item:hover {
@@ -387,22 +477,27 @@
   font-size: 12px;
 
   overflow: hidden;
+
   flex-shrink: 0;
 }
 
 .avatar img {
   width: 100%;
   height: 100%;
+
   object-fit: cover;
 }
 
 .info {
   flex: 1;
+
   min-width: 0;
+  overflow: hidden;
 }
 
 .info .name {
   font-size: clamp(10px, 1vw, 13px);
+
   font-weight: 600;
 
   white-space: nowrap;
@@ -412,7 +507,9 @@
 
 .info .time {
   font-size: clamp(9px, 0.9vw, 11px);
+
   opacity: 0.65;
+
   margin-top: 2px;
 }
 
@@ -437,10 +534,14 @@
 
 .empty-recent {
   text-align: center;
+
   opacity: 0.5;
 
   font-size: 11px;
+
   margin-top: 20px;
+
+  padding: 0 4px;
 }
 
 /* ==========================================
@@ -456,37 +557,147 @@
   transform: translateX(-50%);
 
   background: rgba(220, 53, 69, 0.95);
+
   color: white;
 
   padding: 6px 12px;
+
   border-radius: 7px;
 
   font-size: 11px;
   font-weight: 600;
 
   z-index: 10;
+
   white-space: nowrap;
+
+  max-width: 90%;
 }
 
 /* ==========================================
-   SMALL DEVICE FALLBACK
+   DEVICE HEIGHT OPTIMIZATION
+========================================== */
+
+/* Normal landscape / device display */
+
+@media (min-width: 621px) {
+  .face-punch-ui {
+    width: 100%;
+
+    height: 100vh;
+    height: 100dvh;
+
+    grid-template-columns:
+      minmax(125px, 0.82fr)
+      minmax(0, 2.35fr)
+      minmax(145px, 1fr);
+
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .left-panel,
+  .center-panel,
+  .right-panel {
+    height: 100%;
+    min-height: 0;
+  }
+}
+
+/* ==========================================
+   SMALL HEIGHT DEVICES
+========================================== */
+
+@media (min-width: 621px) and (max-height: 500px) {
+  .left-panel {
+    padding: 5px 8px;
+  }
+
+  .logo-area {
+    margin-bottom: 5px;
+  }
+
+  .brand-logo {
+    width: 36px;
+    height: 36px;
+  }
+
+  .time-block {
+    margin-bottom: 5px;
+  }
+
+  .big-time {
+    font-size: clamp(18px, 2vw, 25px);
+  }
+
+  .date {
+    font-size: 9px;
+    margin-top: 3px;
+  }
+
+  .slogan {
+    font-size: 9px;
+    line-height: 1.3;
+  }
+
+  .right-panel {
+    padding: 5px 7px;
+  }
+
+  .recent-title {
+    font-size: 10px;
+    margin-bottom: 4px;
+    padding: 2px 0;
+  }
+
+  .recent-list {
+    gap: 4px;
+  }
+
+  .recent-item {
+    padding: 4px;
+  }
+
+  .avatar {
+    width: 25px;
+    height: 25px;
+  }
+
+  .info .name {
+    font-size: 10px;
+  }
+
+  .info .time {
+    font-size: 9px;
+  }
+}
+
+/* ==========================================
+   MOBILE FALLBACK
 ========================================== */
 
 @media (max-width: 620px) {
   .face-punch-ui {
     width: 100%;
-    max-width: 480px;
 
-    aspect-ratio: auto;
+    height: 100vh;
+    height: 100dvh;
 
-    grid-template-columns: 1fr;
-    grid-template-rows: auto minmax(260px, 1fr) auto;
+    max-width: 100%;
+    max-height: 100dvh;
 
-    min-height: 0;
-    max-height: none;
+    grid-template-columns: minmax(0, 1fr);
+
+    grid-template-rows:
+      auto
+      minmax(0, 1fr)
+      auto;
+
+    overflow: hidden;
   }
 
   .left-panel {
+    height: auto;
+
     flex-direction: row;
     flex-wrap: wrap;
 
@@ -500,7 +711,10 @@
 
   .logo-area {
     width: auto;
+
     margin: 0;
+
+    flex-shrink: 0;
   }
 
   .brand-logo {
@@ -510,7 +724,10 @@
 
   .time-block {
     width: auto;
+
     margin: 0;
+
+    flex-shrink: 0;
   }
 
   .big-time {
@@ -526,7 +743,15 @@
   }
 
   .center-panel {
-    min-height: 260px;
+    width: 100%;
+    height: 100%;
+
+    min-height: 0;
+  }
+
+  .camera-container {
+    width: 100%;
+    height: 100%;
   }
 
   .face-guide {
@@ -535,11 +760,58 @@
   }
 
   .right-panel {
+    height: auto;
+
     max-height: 170px;
+    min-height: 0;
+
     padding: 10px;
+  }
+
+  .recent-title {
+    margin-bottom: 6px;
   }
 
   .recent-list {
     gap: 6px;
+    overflow-y: auto;
+  }
+}
+
+/* ==========================================
+   VERY SMALL MOBILE HEIGHT
+========================================== */
+
+@media (max-width: 620px) and (max-height: 600px) {
+  .left-panel {
+    padding: 6px 10px;
+  }
+
+  .brand-logo {
+    width: 34px;
+    height: 34px;
+  }
+
+  .big-time {
+    font-size: 19px;
+  }
+
+  .date {
+    font-size: 9px;
+    margin-top: 2px;
+  }
+
+  .right-panel {
+    max-height: 125px;
+    padding: 6px 10px;
+  }
+
+  .recent-title {
+    font-size: 10px;
+    margin-bottom: 4px;
+  }
+
+  .recent-item {
+    padding: 4px;
   }
 }

@@ -447,6 +447,8 @@ const Sidebar = ({ setActiveContent }) => {
           : fallback;
       if (
         BACKEND_URL &&
+        user?.orgId &&
+        !user.isCommonLogin &&
         !(Array.isArray(user?.sidebarMenu) && user.sidebarMenu.length)
       ) {
         try {

@@ -2472,8 +2472,6 @@ export default function Login({ onClose }) {
 
       await login(minimalUser);
 
-      await login(minimalUser);
-
       try {
         const employeeId = minimalUser?.employeeId || minimalUser?.id;
         const orgId = minimalUser?.orgId || minimalUser?.org_id;

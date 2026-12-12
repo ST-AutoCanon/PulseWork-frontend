@@ -174,8 +174,28 @@
 }
 
 .assets-row .assets-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   color: var(--black);
-  font-style: italic;
+  text-align: left;
+}
+
+.assigned-asset-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--gray-medium);
+}
+
+.assigned-asset-item:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.assigned-asset-item strong {
+  color: var(--teal-dark);
 }
 
 .modal-content {

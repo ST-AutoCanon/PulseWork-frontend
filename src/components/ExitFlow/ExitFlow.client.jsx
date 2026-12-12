@@ -1303,27 +1303,23 @@ const filteredAllTeamRequests = allTeamRequests.filter((req) => {
                     <>
       
                       <h2 className="exf-title">Withdrawal Request In Progress</h2>
-                      <div className="withdrawal-focused-card bg-white p-6 rounded-lg border border-gray-200 shadow-sm">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                          <div>
+                      <div className="withdrawal-focused-card">
+                        <div className="exf-withdrawal-details-grid">
+                          <div className="exf-withdrawal-detail">
                             <p className="text-sm text-gray-600 font-medium">Reason for Withdrawal</p>
                             <p className="mt-1 text-gray-900">
                               {selfRequest.withdrawal_reason || "Not provided"}
                             </p>
                           </div>
-                          <div>
+                          <div className="exf-withdrawal-detail">
                             <p className="text-sm text-gray-600 font-medium">Requested On</p>
                             <p className="mt-1 text-gray-900">
                               {selfRequest.withdrawal_requested_at
-                                ? new Date(selfRequest.withdrawal_requested_at).toLocaleDateString("en-IN", {
-                                    day: "numeric",
-                                    month: "short",
-                                    year: "numeric",
-                                  })
+                                ? new Date(selfRequest.withdrawal_requested_at).toLocaleDateString("en-GB")
                                 : "—"}
                             </p>
                           </div>
-                          <div>
+                          <div className="exf-withdrawal-detail">
                             <p className="text-sm text-gray-600 font-medium">Supervisor Status</p>
                             <span
                               className={`inline-block mt-1 px-3 py-1 rounded-full text-sm font-medium badge badge-${(
@@ -1333,7 +1329,7 @@ const filteredAllTeamRequests = allTeamRequests.filter((req) => {
                               {selfRequest.withdrawal_supervisor_status || "Pending"}
                             </span>
                           </div>
-                          <div>
+                          <div className="exf-withdrawal-detail">
                             <p className="text-sm text-gray-600 font-medium">HR Status</p>
                             <span
                               className={`inline-block mt-1 px-3 py-1 rounded-full text-sm font-medium badge badge-${(
@@ -1345,14 +1341,14 @@ const filteredAllTeamRequests = allTeamRequests.filter((req) => {
                           </div>
                         </div>
                         {selfRequest.withdrawal_supervisor_comment && (
-                          <div className="mt-6">
+                          <div className="exf-withdrawal-comment">
                             <p className="text-sm text-gray-600 font-medium">Supervisor Comment</p>
                             <div className="mt-1 p-3 bg-gray-50 rounded border border-gray-200">
                               {selfRequest.withdrawal_supervisor_comment}
                             </div>
                           </div>
                         )}
-                        <div className="mt-6 p-4 bg-blue-50 border border-blue-100 rounded-lg">
+                        <div className="exf-withdrawal-message">
                           <p className="text-sm text-blue-800">
                             <strong>You have requested to withdraw your resignation.</strong>
                           </p>
@@ -1384,7 +1380,7 @@ const filteredAllTeamRequests = allTeamRequests.filter((req) => {
                           <span className="exf-status-label">Proposed LWD</span>
                           <span className="exf-status-value">
                             {selfRequest.proposed_lwd
-                              ? new Date(selfRequest.proposed_lwd).toLocaleDateString()
+                              ? new Date(selfRequest.proposed_lwd).toLocaleDateString("en-GB")
                               : "—"}
                           </span>
                         </div>
@@ -1462,9 +1458,9 @@ const filteredAllTeamRequests = allTeamRequests.filter((req) => {
                             <br />
                             <strong>Last Working Day:</strong>{" "}
                             {selfRequest.hr_final_lwd
-                              ? new Date(selfRequest.hr_final_lwd).toLocaleDateString()
+                              ? new Date(selfRequest.hr_final_lwd).toLocaleDateString("en-GB")
                               : selfRequest.proposed_lwd
-                              ? new Date(selfRequest.proposed_lwd).toLocaleDateString()
+                              ? new Date(selfRequest.proposed_lwd).toLocaleDateString("en-GB")
                               : "To be confirmed"}
                           </p>
                           {selfRequest.leave_policy && (
@@ -1545,11 +1541,7 @@ const filteredAllTeamRequests = allTeamRequests.filter((req) => {
                       <div className="text-xs text-gray-500 mt-3">
                         Finalized:{" "}
                         {selfRequest.hr_action_at
-                          ? new Date(selfRequest.hr_action_at).toLocaleDateString("en-IN", {
-                              day: "numeric",
-                              month: "short",
-                              year: "numeric",
-                            })
+                          ? new Date(selfRequest.hr_action_at).toLocaleDateString("en-GB")
                           : "—"}
                       </div>
                     </div>
@@ -1715,8 +1707,8 @@ const filteredAllTeamRequests = allTeamRequests.filter((req) => {
                         No exit or withdrawal requests submitted by your team members yet.
                       </div>
                     ) : (
-                      <div className="exf-table-container">
-                        <table className="exf-table">
+                      <div className="exf-table-container exf-requests-table-container">
+                        <table className="exf-table exf-requests-table">
                           <thead>
                             <tr>
                               <th>Emp ID</th>
@@ -1995,8 +1987,8 @@ const filteredAllTeamRequests = allTeamRequests.filter((req) => {
                     No exit or withdrawal requests found across the organization.
                   </div>
                 ) : (
-                  <div className="exf-table-container overflow-x-auto">
-                    <table className="exf-table min-w-full">
+                  <div className="exf-table-container exf-requests-table-container overflow-x-auto">
+                    <table className="exf-table exf-requests-table min-w-full">
                       <thead>
                         <tr>
                           <th>Emp ID</th>
@@ -2456,11 +2448,7 @@ const finalLwdValue = req.hr_final_lwd || req.final_lwd || req.proposed_lwd || "
                         <div className="info-label">Proposed LWD</div>
                         <div className="info-value">
                           {selectedRequest.proposed_lwd 
-                            ? new Date(selectedRequest.proposed_lwd).toLocaleDateString("en-GB", {
-                                day: "2-digit",
-                                month: "short",
-                                year: "numeric",
-                              }) 
+                            ? new Date(selectedRequest.proposed_lwd).toLocaleDateString("en-GB")
                             : "—"}
                         </div>
                       </div>

@@ -116,7 +116,6 @@ const Assets = () => {
   };
 
   const [showAssignPopup, setShowAssignPopup] = useState(false);
-  const [showInventoryTypePopup, setShowInventoryTypePopup] = useState(false);
   const [showInventoryAssignPopup, setShowInventoryAssignPopup] =
     useState(false);
   const [inventoryType, setInventoryType] = useState("");
@@ -1189,9 +1188,19 @@ if (rows.length > 0) {
     return assignedItems;
   };
 
-  const openInventoryTypePopup = () => {
+  const openInventoryAssignPopup = () => {
     const currentAssignment = assignmentRowsByAsset[selectedAssetId]?.[0];
-    setInventoryType("");
+    const type =
+      selectedAsset?.category === "Accessories" ? "accessory" : "asset";
+    const availableItems = getAvailableInventory(type);
+    if (availableItems.length === 0) {
+      showAlert(
+        `No unassigned ${type === "accessory" ? "accessories" : "assets"} are available.`
+      );
+      return;
+    }
+
+    setInventoryType(type);
     setInventoryItemId("");
     setInventoryAssignee(currentAssignment?.assignedTo || "");
     setInventoryEmployeeId(currentAssignment?.employeeId || "");
@@ -1199,26 +1208,10 @@ if (rows.length > 0) {
     setInventoryReturnDate("");
     setInventoryComments("");
     setInventoryEmployeeSuggestions([]);
-    setShowInventoryTypePopup(true);
-  };
-
-  const continueInventoryAssignment = () => {
-    const availableItems = getAvailableInventory(inventoryType);
-    if (availableItems.length === 0) {
-      showAlert(
-        `No unassigned ${
-          inventoryType === "accessory" ? "accessories" : "assets"
-        } are available.`
-      );
-      return;
-    }
-    setInventoryItemId("");
-    setShowInventoryTypePopup(false);
     setShowInventoryAssignPopup(true);
   };
 
   const closeInventoryAssignment = () => {
-    setShowInventoryTypePopup(false);
     setShowInventoryAssignPopup(false);
     setInventoryType("");
     setInventoryItemId("");
@@ -1311,16 +1304,40 @@ if (rows.length > 0) {
       ? inventoryAssignee
       : inventoryAssignee?.name
   );
+  const currentEmployeeName =
+    typeof inventoryAssignee === "string"
+      ? inventoryAssignee.trim()
+      : inventoryAssignee?.name || "";
+
+  const normalizedSearchTerm = searchTerm.trim().toLowerCase();
+  const employeeAssignedAssetIds = new Set();
+  if (normalizedSearchTerm) {
+    sortedAssets.forEach((asset) => {
+      getAssignmentHistory(asset).forEach((assignment) => {
+        if (
+          !isActiveInventoryAssignment(assignment) ||
+          !String(assignment.name || "")
+            .toLowerCase()
+            .includes(normalizedSearchTerm)
+        ) {
+          return;
+        }
+
+        employeeAssignedAssetIds.add(asset.asset_id);
+        (Array.isArray(assignment.accessories)
+          ? assignment.accessories
+          : []
+        ).forEach((accessoryId) => employeeAssignedAssetIds.add(accessoryId));
+      });
+    });
+  }
 
   const filteredAssets = sortedAssets.filter(
     (asset) =>
-      (asset.asset_name?.toLowerCase() || "").includes(
-        searchTerm.toLowerCase()
-      ) ||
-      (asset.asset_id?.toLowerCase() || "").includes(
-        searchTerm.toLowerCase()
-      ) ||
-      (asset.asset_code?.toLowerCase() || "").includes(searchTerm.toLowerCase())
+      (asset.asset_name?.toLowerCase() || "").includes(normalizedSearchTerm) ||
+      (asset.asset_id?.toLowerCase() || "").includes(normalizedSearchTerm) ||
+      (asset.asset_code?.toLowerCase() || "").includes(normalizedSearchTerm) ||
+      employeeAssignedAssetIds.has(asset.asset_id)
   );
   const truncateWords = (text, wordLimit) => {
     if (!text) return "";
@@ -1379,7 +1396,7 @@ if (rows.length > 0) {
         <div className="asset-search-container">
           <input
             type="text"
-            placeholder="Search by Asset_ID,Asset_code.."
+            placeholder="Search by asset ID, code, name, or employee"
             className="asset-table-search-input"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
@@ -1646,10 +1663,8 @@ if (rows.length > 0) {
               </tr>
             </thead>
             <tbody>
-              {(filteredAssets.length > 0 ? filteredAssets : sortedAssets)
-                .length > 0 ? (
-                (filteredAssets.length > 0 ? filteredAssets : sortedAssets).map(
-                  (asset) => (
+              {filteredAssets.length > 0 ? (
+                filteredAssets.map((asset) => (
                     <tr
                       key={asset.asset_id}
                       style={{
@@ -1878,11 +1893,14 @@ if (rows.length > 0) {
                         )}
                       </td>
                     </tr>
-                  )
-                )
+                ))
               ) : (
                 <tr>
-                  <td colSpan="9">No assets available</td>
+                  <td colSpan="9">
+                    {normalizedSearchTerm
+                      ? "No matching assets found"
+                      : "No assets available"}
+                  </td>
                 </tr>
               )}
             </tbody>
@@ -1920,9 +1938,11 @@ if (rows.length > 0) {
               <div className="assignpopup-buttons">
                 <button
                   className="inventory-flow-btn"
-                  onClick={openInventoryTypePopup}
+                  onClick={openInventoryAssignPopup}
                 >
-                  Assign Asset / Accessory
+                  {selectedAsset.category === "Accessories"
+                    ? "Select Accessories"
+                    : "Select Asset"}
                 </button>
                 <button className="assigncancel-btn" onClick={closeAssignPopup}>
                   Cancel
@@ -2053,39 +2073,6 @@ if (rows.length > 0) {
             </div>
           </div>
 
-          {showInventoryTypePopup && (
-            <div className="inventory-flow-overlay">
-              <div className="inventory-flow-dialog">
-                <h3>Assign Asset or Accessory</h3>
-                <label htmlFor="inventory-type">Select item type</label>
-                <select
-                  id="inventory-type"
-                  value={inventoryType}
-                  onChange={(event) => setInventoryType(event.target.value)}
-                >
-                  <option value="">Choose asset or accessory</option>
-                  <option value="asset">Asset</option>
-                  <option value="accessory">Accessory</option>
-                </select>
-                <div className="inventory-flow-actions">
-                  <button
-                    className="assigncancel-btn"
-                    onClick={closeInventoryAssignment}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    className="assignsave-btn"
-                    onClick={continueInventoryAssignment}
-                    disabled={!inventoryType}
-                  >
-                    Continue
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-
           {showInventoryAssignPopup && (
             <div className="inventory-flow-overlay">
               <div className="inventory-flow-dialog inventory-assignment-dialog">
@@ -2183,7 +2170,9 @@ if (rows.length > 0) {
 
                 <div className="inventory-assigned-overview">
                   <section>
-                    <h4>Assets assigned to this employee</h4>
+                    <h4>
+                      Assets assigned to {currentEmployeeName || "this employee"}
+                    </h4>
                     {currentEmployeeInventory.assets.length > 0 ? (
                       currentEmployeeInventory.assets.map((item) => (
                         <div key={item.asset_id}>
@@ -2195,7 +2184,10 @@ if (rows.length > 0) {
                     )}
                   </section>
                   <section>
-                    <h4>Accessories assigned to this employee</h4>
+                    <h4>
+                      Accessories assigned to{" "}
+                      {currentEmployeeName || "this employee"}
+                    </h4>
                     {currentEmployeeInventory.accessories.length > 0 ? (
                       currentEmployeeInventory.accessories.map((item) => (
                         <div key={item.asset_id}>
@@ -2209,15 +2201,6 @@ if (rows.length > 0) {
                 </div>
 
                 <div className="inventory-flow-actions">
-                  <button
-                    className="assigncancel-btn"
-                    onClick={() => {
-                      setShowInventoryAssignPopup(false);
-                      setShowInventoryTypePopup(true);
-                    }}
-                  >
-                    Back
-                  </button>
                   <button
                     className="assigncancel-btn"
                     onClick={closeInventoryAssignment}

@@ -383,6 +383,15 @@ const Profile = ({ onClose, notificationId = null }) => {
     fetchAssets();
   }, [employeeId, notificationId]);
 
+  const formatAssignedDate = (date) => {
+    if (!date) return "Date not available";
+    const dateString = String(date).slice(0, 10);
+    const parsedDate = new Date(`${dateString}T00:00:00`);
+    return Number.isNaN(parsedDate.getTime())
+      ? dateString
+      : parsedDate.toLocaleDateString();
+  };
+
   const handleProfileSaved = async (updatedProfile) => {
     await fetchProfile({ checkMissingFields: false });
 
@@ -514,17 +523,46 @@ const Profile = ({ onClose, notificationId = null }) => {
                 </span>
               </div>
               <div className="field-row assets-row">
-                <span className="field-label">Assigned Assets</span>
-                <span className="field-value assets-list">
+                <span className="field-label">Assigned Assets &amp; Accessories</span>
+                <div className="field-value assets-list">
                   {assignedAssets.length > 0
-                    ? assignedAssets
-                        .map(
-                          (a) =>
-                            `${a.asset_code} (${a.status === "Returned" ? "Returned" : "Assigned"})`,
-                        )
-                        .join(", ")
+                    ? assignedAssets.map((item) => {
+                        const itemType =
+                          item.category === "Accessories"
+                            ? "Accessory"
+                            : "Asset";
+                        const categoryDetails = [
+                          itemType,
+                          item.category !== "Accessories" && item.category,
+                          item.sub_category,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ");
+
+                        return (
+                          <div
+                            className="assigned-asset-item"
+                            key={`${item.asset_id}-${item.assigned_date || item.status}`}
+                          >
+                            <strong>{categoryDetails}</strong>
+                            <span>
+                              {item.asset_name || "Unnamed item"} (
+                              {item.asset_code || item.asset_id})
+                            </span>
+                            <span>
+                              Assigned: {formatAssignedDate(item.assigned_date)}
+                            </span>
+                            <span>
+                              Status:{" "}
+                              {item.status === "Returned"
+                                ? "Returned"
+                                : "Assigned"}
+                            </span>
+                          </div>
+                        );
+                      })
                     : "None"}
-                </span>
+                </div>
               </div>
             </div>
             <div className="sub-block docs-block">

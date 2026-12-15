@@ -74,7 +74,6 @@ function findPreviousSupervisor(entries = []) {
 }
 
 export default function StepProfessional({ data, onChange, departments = [] }) {
-  const [roleOptions, setRoleOptions] = useState([]);
   const [positionsList, setPositionsList] = useState([]);
   const [supervisorsList, setSupervisorsList] = useState([]);
   const [subOrgOptions, setSubOrgOptions] = useState([]);
@@ -137,14 +136,6 @@ export default function StepProfessional({ data, onChange, departments = [] }) {
         setHistoryFetched(true);
       });
   }, [data.employee_id, orgId]);
-
-  useEffect(() => {
-    const url = `${BASE_URL}/user_roles`;
-    (async () => {
-      const items = await fetchAndExtract(url, orgId, (j) => j.data || []);
-      setRoleOptions(items);
-    })();
-  }, [orgId]);
 
   useEffect(() => {
     if (!data.role) {
@@ -356,23 +347,6 @@ export default function StepProfessional({ data, onChange, departments = [] }) {
             value={data.joining_date || ""}
             onChange={(e) => onChange("joining_date", e.target.value)}
           />
-        </label>
-
-        <label>
-          Role<span className="required">*</span>
-          <select
-            name="role"
-            value={data.role || ""}
-            onChange={(e) => onChange("role", e.target.value)}
-            required
-          >
-            <option value="">Select</option>
-            {roleOptions.map((r) => (
-              <option key={r.id} value={r.name}>
-                {r.name}
-              </option>
-            ))}
-          </select>
         </label>
 
         <label>

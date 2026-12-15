@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useAuth } from "../../context/AuthProvider.client";
 import StepPersonal from "./steps/StepPersonal.client";
 import StepGovernmentDocs from "./steps/StepGovernmentDocs.client";
@@ -17,6 +17,14 @@ const STEPS = [
   "bank details",
   "family details",
 ];
+const BASE_URL = process.env.NEXT_PUBLIC_BACKEND_URL;
+
+const isSystemAccountRole = (role) =>
+  ["admin", "hr", "humanresources", "support"].includes(
+    String(role || "")
+      .toLowerCase()
+      .replace(/[^a-z]/g, ""),
+  );
 
 export default function EmployeeForm({
   initialData = {},
@@ -31,6 +39,43 @@ export default function EmployeeForm({
 
   const [currentStep, setCurrentStep] = useState(0);
   const [error, setError] = useState("");
+  const [roleOptions, setRoleOptions] = useState([]);
+
+  useEffect(() => {
+    if (!BASE_URL || !orgId) {
+      setRoleOptions([]);
+      return;
+    }
+
+    let cancelled = false;
+    const headers = {};
+    if (process.env.NEXT_PUBLIC_API_KEY)
+      headers["x-api-key"] = process.env.NEXT_PUBLIC_API_KEY;
+    headers["x-org-id"] = String(orgId);
+
+    fetch(`${BASE_URL}/user_roles`, {
+      credentials: "include",
+      headers,
+    })
+      .then(async (response) => {
+        const json = await response.json();
+        if (!response.ok)
+          throw new Error(json?.message || "Failed to fetch roles.");
+        return json;
+      })
+      .then((json) => {
+        if (!cancelled)
+          setRoleOptions(Array.isArray(json.data) ? json.data : []);
+      })
+      .catch((fetchError) => {
+        console.error("Failed to fetch employee roles:", fetchError);
+        if (!cancelled) setRoleOptions([]);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [orgId]);
 
   const sanitizedInitialData = {
     ...initialData,
@@ -150,6 +195,8 @@ export default function EmployeeForm({
 
   const [loading, setLoading] = useState(false);
   const formRef = useRef();
+  const isSystemAccount = isSystemAccountRole(formData.role);
+  const stepLabels = isSystemAccount ? ["account details"] : STEPS;
 
   const handleChange = (name, value) =>
     setFormData((prev) => ({ ...prev, [name]: value }));
@@ -476,7 +523,13 @@ export default function EmployeeForm({
   };
 
   const stepsComponents = [
-    <StepPersonal key="personal" data={formData} onChange={handleChange} />,
+    <StepPersonal
+      key="personal"
+      data={formData}
+      onChange={handleChange}
+      roleOptions={roleOptions}
+      isSystemAccount={isSystemAccount}
+    />,
     <StepGovernmentDocs
       key="government_docs"
       data={formData}
@@ -500,11 +553,12 @@ export default function EmployeeForm({
       onChange={handleChange}
     />,
   ];
+  const visibleSteps = isSystemAccount ? [stepsComponents[0]] : stepsComponents;
 
   return (
     <div className="employee-form">
       <div className="steps-indicator">
-        {STEPS.map((lbl, i) => {
+        {stepLabels.map((lbl, i) => {
           const isActive = i === currentStep;
           return (
             <div
@@ -528,7 +582,7 @@ export default function EmployeeForm({
       </div>
 
       <form ref={formRef} noValidate className="ed-form">
-        {stepsComponents.map((Comp, idx) => (
+        {visibleSteps.map((Comp, idx) => (
           <fieldset
             key={idx}
             disabled={idx !== currentStep}
@@ -548,12 +602,12 @@ export default function EmployeeForm({
             Back
           </button>
         )}
-        {currentStep < STEPS.length - 1 && (
+        {currentStep < stepLabels.length - 1 && (
           <button type="button" onClick={next}>
             Next
           </button>
         )}
-        {currentStep === STEPS.length - 1 && (
+        {currentStep === stepLabels.length - 1 && (
           <button type="button" onClick={handleSubmit} disabled={loading}>
             {loading ? "Saving..." : "Submit"}
           </button>

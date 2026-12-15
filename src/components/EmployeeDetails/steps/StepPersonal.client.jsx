@@ -3,7 +3,76 @@
 import React from "react";
 import FileInput from "../FileInput.client";
 
-export default function StepPersonal({ data, onChange }) {
+export default function StepPersonal({
+  data,
+  onChange,
+  roleOptions = [],
+  isSystemAccount = false,
+}) {
+  const roleField = (
+    <label>
+      Role<span className="required">*</span>
+      <select
+        name="role"
+        value={data.role || ""}
+        onChange={(e) => onChange("role", e.target.value)}
+        required
+      >
+        <option value="">Select</option>
+        {roleOptions.map((role) => (
+          <option key={role.id} value={role.name}>
+            {role.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+
+  if (isSystemAccount) {
+    return (
+      <div className="step-personal">
+        {roleField}
+        <label>
+          First Name<span className="required">*</span>
+          <input
+            type="text"
+            name="first_name"
+            value={data.first_name || ""}
+            onChange={(e) => onChange("first_name", e.target.value)}
+            pattern="^[A-Z][a-zA-Z]*(?:\s[A-Z][a-zA-Z]*)*$"
+            title="Must start with a capital letter and contain only letters"
+            required
+          />
+        </label>
+        <label>
+          Last Name<span className="required">*</span>
+          <input
+            type="text"
+            name="last_name"
+            value={data.last_name || ""}
+            onChange={(e) => onChange("last_name", e.target.value)}
+            pattern="^[A-Z][a-zA-Z]*(?:\s[A-Z][a-zA-Z]*)*$"
+            title="Must start with a capital letter and contain only letters"
+            required
+          />
+        </label>
+        <label>
+          {data.employee_id
+            ? "Official company email / login"
+            : "Personal email"}
+          <span className="required">*</span>
+          <input
+            type="email"
+            name="email"
+            value={data.email || ""}
+            onChange={(e) => onChange("email", e.target.value)}
+            required
+          />
+        </label>
+      </div>
+    );
+  }
+
   const today = new Date().toISOString().split("T")[0];
   const eighteenYearsAgo = new Date();
   eighteenYearsAgo.setFullYear(eighteenYearsAgo.getFullYear() - 18);
@@ -11,6 +80,7 @@ export default function StepPersonal({ data, onChange }) {
 
   return (
     <div className="step-personal">
+      {roleField}
       <label>
         First Name<span className="required">*</span>
         <input
@@ -63,9 +133,7 @@ export default function StepPersonal({ data, onChange }) {
       </label>
 
       <label>
-        {data.employee_id
-          ? "Official company email / login"
-          : "Personal email (activation and recovery)"}
+        {data.employee_id ? "Official company email / login" : "Personal email"}
         <span className="required">*</span>
         <input
           type="email"

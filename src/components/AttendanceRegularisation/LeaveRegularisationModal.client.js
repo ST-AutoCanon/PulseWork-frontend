@@ -97,6 +97,12 @@ function getRequestDates(request) {
   );
 }
 
+function getRequestType(request) {
+  return String(request?.regularisation_type ?? request?.regularisationType ?? "")
+    .trim()
+    .toLowerCase();
+}
+
 function isRejectedStatus(status) {
   return (
     String(status || "")
@@ -136,6 +142,14 @@ export default function LeaveRegularisationModal({
     user?.raw?.employee_id ??
     null;
 
+  const joiningDateKey = String(
+    user?.joining_date ??
+    user?.joiningDate ??
+    user?.raw?.joining_date ??
+    user?.raw?.joiningDate ??
+    "",
+  ).slice(0, 10);
+
   const orgId =
     user?.orgId ??
     user?.org_id ??
@@ -145,12 +159,16 @@ export default function LeaveRegularisationModal({
 
   const todayKey = useMemo(() => toDateKey(new Date()), []);
 
+  const [selectedReason, setSelectedReason] = useState(initialReason);
   const frozenDates = useMemo(() => {
     const set = new Set();
+    const reason = String(selectedReason || "").trim().toLowerCase();
     const excludeKey =
       excludeRequestId != null ? String(excludeRequestId) : null;
 
     for (const request of existingRequests || []) {
+      if (getRequestType(request) !== reason) continue;
+
       const requestKey = getRequestKey(request);
       if (
         excludeKey &&
@@ -168,12 +186,11 @@ export default function LeaveRegularisationModal({
     }
 
     return set;
-  }, [existingRequests, excludeRequestId]);
+  }, [existingRequests, excludeRequestId, selectedReason]);
 
   const [weekStart, setWeekStart] = useState(() =>
     startOfWeekMonday(defaultDate ? new Date(defaultDate) : new Date()),
   );
-  const [selectedReason, setSelectedReason] = useState(initialReason);
   const [selectedDates, setSelectedDates] = useState(
     () => new Set(normalizeDateList(initialDates)),
   );
@@ -241,7 +258,14 @@ export default function LeaveRegularisationModal({
           (Array.isArray(data) ? data : []);
 
         const nextSet = new Set(
-          (dates || []).map((d) => String(d).slice(0, 10)),
+          (dates || [])
+            .map((d) => String(d).slice(0, 10))
+            .filter(
+              (dateKey) =>
+                selectedReason !== "missed_apply_leave" ||
+                !joiningDateKey ||
+                dateKey >= joiningDateKey,
+            ),
         );
         setEligibleDates(nextSet);
 
@@ -277,6 +301,7 @@ export default function LeaveRegularisationModal({
     BACKEND_URL,
     API_KEY,
     frozenDates,
+    joiningDateKey,
   ]);
 
   const weekDays = useMemo(() => {
@@ -288,6 +313,10 @@ export default function LeaveRegularisationModal({
       const key = toDateKey(date);
       const isFuture = key > todayKey;
       const isFrozen = frozenDates.has(key);
+      const isBeforeJoiningDate =
+        selectedReason === "missed_apply_leave" &&
+        joiningDateKey &&
+        key < joiningDateKey;
 
       cells.push({
         key,
@@ -296,11 +325,13 @@ export default function LeaveRegularisationModal({
         weekday: weekdayList[i],
         disabled:
           isFuture ||
+          isBeforeJoiningDate ||
           !selectedReason ||
           fetchingDates ||
           !eligibleDates.has(key) ||
           isFrozen,
         frozen: isFrozen,
+        beforeJoiningDate: isBeforeJoiningDate,
         eligible: eligibleDates.has(key),
         selected: selectedDates.has(key),
         isToday: key === todayKey,
@@ -316,6 +347,7 @@ export default function LeaveRegularisationModal({
     eligibleDates,
     selectedDates,
     frozenDates,
+    joiningDateKey,
   ]);
 
   const canGoNext = toDateKey(addDays(weekStart, 7)) <= todayKey;
@@ -479,12 +511,14 @@ export default function LeaveRegularisationModal({
                   ].join(" ")}
                   title={
                     cell.frozen
-                      ? "Already used and not rejected"
-                      : !selectedReason
-                        ? "Select a reason first"
-                        : cell.eligible
-                          ? "Eligible"
-                          : "Not eligible"
+                      ? "Already used for this regularisation type and not rejected"
+                      : cell.beforeJoiningDate
+                        ? "Before your date of joining"
+                        : !selectedReason
+                          ? "Select a reason first"
+                          : cell.eligible
+                            ? "Eligible"
+                            : "Not eligible"
                   }
                 >
                   <input

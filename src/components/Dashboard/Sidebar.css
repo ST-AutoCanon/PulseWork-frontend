@@ -2,12 +2,11 @@
 .sidebar {
   width: 240px;
   position: fixed;
-  top: 64px; /* ← match your header height, e.g. 60px or 64px */
+  top: 73px; /* ← match your header height, e.g. 60px or 64px */
   left: 0;
-  height: calc(100vh - 64px); /* ← full height minus header */
+  height: calc(100vh - 73px); /* ← full height minus header */
   overflow-y: auto;
   background: #ffffff;
-  border-right: 1px solid #e5e7eb;
   padding-top: 1rem; /* breathing room after header */
   z-index: 900;
 }

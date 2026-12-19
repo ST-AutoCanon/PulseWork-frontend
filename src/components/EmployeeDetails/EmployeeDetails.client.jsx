@@ -457,6 +457,11 @@ export default function EmployeeDetails({
   const [searchTerm, setSearchTerm] = useState("");
   const [fromDate, setFromDate] = useState(null);
   const [toDate, setToDate] = useState(null);
+  const [appliedFilters, setAppliedFilters] = useState({
+    searchTerm: "",
+    fromDate: null,
+    toDate: null,
+  });
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
   const [departments, setDepartments] = useState(null);
@@ -530,19 +535,22 @@ export default function EmployeeDetails({
   }, [BASE_URL, API_KEY, meId, orgId]);
 
   useEffect(() => {
-    fetchEmployees();
-  }, [searchTerm, fromDate, toDate, orgId, meId]);
+    fetchEmployees(appliedFilters);
+  }, [appliedFilters, orgId, meId]);
 
-  const fetchEmployees = async () => {
+  const fetchEmployees = async (filters = appliedFilters) => {
     setIsLoading(true);
     setError("");
     try {
       let url = `${BASE_URL}/admin/employees`;
       const params = [];
 
-      if (searchTerm) params.push(`search=${encodeURIComponent(searchTerm)}`);
-      if (fromDate) params.push(`fromDate=${format(fromDate, "yyyy-MM-dd")}`);
-      if (toDate) params.push(`toDate=${format(toDate, "yyyy-MM-dd")}`);
+      if (filters.searchTerm)
+        params.push(`search=${encodeURIComponent(filters.searchTerm)}`);
+      if (filters.fromDate)
+        params.push(`fromDate=${format(filters.fromDate, "yyyy-MM-dd")}`);
+      if (filters.toDate)
+        params.push(`toDate=${format(filters.toDate, "yyyy-MM-dd")}`);
       if (orgId) params.push(`orgId=${encodeURIComponent(orgId)}`);
       if (params.length) url += `?${params.join("&")}`;
       const headers = { "x-api-key": API_KEY };
@@ -943,7 +951,7 @@ export default function EmployeeDetails({
   };
 
   const handleSearchClick = () => {
-    fetchEmployees();
+    setAppliedFilters({ searchTerm, fromDate, toDate });
   };
 
   const handleExportExcel = () => {

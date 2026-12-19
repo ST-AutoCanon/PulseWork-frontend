@@ -432,6 +432,14 @@ const Sidebar = ({ setActiveContent }) => {
       console.warn("No content to display for path:", item.path);
     }
   };
+  const handleMailLogClick = (view) => {
+    setActiveItem("/EmailManagement");
+    setActiveSubItem(`logs-${view}`);
+    setActiveNav(`/EmailManagement/logs/${view}`);
+    setActiveContent(<EmailManagement view={view} />);
+    setShowMailLogsDropdown(true);
+    setShowMobileMenu(false);
+  };
 
   useEffect(() => {
     if (!hydrated) return;
@@ -532,161 +540,211 @@ const Sidebar = ({ setActiveContent }) => {
           item.path === "/Salary_Statement";
 
         return (
-          <li key={index} className="menu-item">
-            <div
-              className={`menu-link ${isMainActive ? "active" : ""}`}
-              onClick={() => handleMenuClick(item)}
-            >
-              <Icon size={22} />
-              <span>{item.label}</span>
-              {hasDropdown && (
-                <span className="arrow">
-                  {(item.path === "/compensation" &&
-                    showCompensationDropdown) ||
-                  (item.path === "/TaskManagement" && showTaskDropdown) ||
-                  (item.path === "/Salary_Statement" && showSalaryDropdown) ? (
-                    <MdIcons.MdKeyboardArrowDown />
-                  ) : (
-                    <MdIcons.MdKeyboardArrowRight />
-                  )}
-                </span>
+          <React.Fragment key={index}>
+            <li className="menu-item">
+              <div
+                className={`menu-link ${isMainActive ? "active" : ""}`}
+                onClick={() => handleMenuClick(item)}
+              >
+                <Icon size={22} />
+                <span>{item.label}</span>
+                {hasDropdown && (
+                  <span className="arrow">
+                    {(item.path === "/compensation" &&
+                      showCompensationDropdown) ||
+                    (item.path === "/TaskManagement" && showTaskDropdown) ||
+                    (item.path === "/Salary_Statement" &&
+                      showSalaryDropdown) ? (
+                      <MdIcons.MdKeyboardArrowDown />
+                    ) : (
+                      <MdIcons.MdKeyboardArrowRight />
+                    )}
+                  </span>
+                )}
+              </div>
+
+              {item.path === "/compensation" && showCompensationDropdown && (
+                <ul className="desktop-submenu">
+                  <li
+                    className={activeSubItem === "create" ? "active" : ""}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleMenuClick(item, "create");
+                    }}
+                  >
+                    <MdIcons.MdOutlineAddCircleOutline size={20} />{" "}
+                    <span>Create Compensation</span>
+                  </li>
+                  <li
+                    className={activeSubItem === "assign" ? "active" : ""}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleMenuClick(item, "assign");
+                    }}
+                  >
+                    <MdIcons.MdOutlineAssignmentInd size={20} />{" "}
+                    <span>Assign Compensation</span>
+                  </li>
+                  <li
+                    className={activeSubItem === "breakup" ? "active" : ""}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleMenuClick(item, "breakup");
+                    }}
+                  >
+                    <MdIcons.MdOutlineAccountBalance size={20} />{" "}
+                    <span>Salary Breakup</span>
+                  </li>
+                  <li
+                    className={activeSubItem === "details" ? "active" : ""}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleMenuClick(item, "details");
+                    }}
+                  >
+                    <MdIcons.MdOutlineTableChart size={20} />{" "}
+                    <span>Salary Details</span>
+                  </li>
+                </ul>
               )}
-            </div>
 
-            {item.path === "/compensation" && showCompensationDropdown && (
-              <ul className="desktop-submenu">
-                <li
-                  className={activeSubItem === "create" ? "active" : ""}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleMenuClick(item, "create");
+              {item.path === "/TaskManagement" && showTaskDropdown && (
+                <ul className="desktop-submenu">
+                  {/* Admin Task Management is available to Admin and CEO */}
+                  {(user?.role === "Admin" || user?.role === "CEO") && (
+                    <li
+                      className={activeSubItem === "admin" ? "active" : ""}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleMenuClick(item, "admin");
+                      }}
+                    >
+                      <MdIcons.MdOutlineAdminPanelSettings size={20} />
+                      <span>Admin Task Management</span>
+                    </li>
+                  )}
+
+                  {/* 2. Tasks-HR – visible only to HR */}
+                  {user?.role === "HR" && (
+                    <li
+                      className={activeSubItem === "hr" ? "active" : ""}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleMenuClick(item, "hr");
+                      }}
+                    >
+                      <MdIcons.MdOutlineAdminPanelSettings size={20} />
+                      <span>Tasks-HR</span>
+                    </li>
+                  )}
+
+                  {/* 3. My Team Tasks – visible if user has subordinates (including HR) */}
+                  {!loadingSubordinates && hasSubordinates && (
+                    <li
+                      className={activeSubItem === "team" ? "active" : ""}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleMenuClick(item, "team");
+                      }}
+                    >
+                      <MdIcons.MdPeopleAlt size={20} />
+                      <span>My Team Tasks</span>
+                    </li>
+                  )}
+
+                  {/* 4. My Tasks – visible to everyone except pure Admin */}
+                  {user?.role !== "Admin" && user?.role !== "CEO" && (
+                    <li
+                      className={
+                        activeSubItem === "employee" || !activeSubItem
+                          ? "active"
+                          : ""
+                      }
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleMenuClick(item, "employee");
+                      }}
+                    >
+                      <MdIcons.MdPerson size={20} />
+                      <span>My Tasks</span>
+                    </li>
+                  )}
+                </ul>
+              )}
+
+              {item.path === "/Salary_Statement" && showSalaryDropdown && (
+                <ul className="desktop-submenu">
+                  <li
+                    className={activeSubItem === "statement" ? "active" : ""}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleMenuClick(item, "statement");
+                    }}
+                  >
+                    <MdIcons.MdOutlineReceiptLong size={20} />{" "}
+                    <span>View Salary Statement</span>
+                  </li>
+                  <li
+                    className={activeSubItem === "payslip" ? "active" : ""}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleMenuClick(item, "payslip");
+                    }}
+                  >
+                    <MdIcons.MdOutlineDescription size={20} />{" "}
+                    <span>Generate Payslip</span>
+                  </li>
+                </ul>
+              )}
+            </li>
+            {item.path === "/EmailManagement" && (
+              <li className="menu-item mail-logs-menu-item">
+                <div
+                  className={`menu-link ${
+                    showMailLogsDropdown ? "active" : ""
+                  }`}
+                  onClick={() => {
+                    setShowMailLogsDropdown((previous) => !previous);
+                    setShowCompensationDropdown(false);
+                    setShowTaskDropdown(false);
+                    setShowSalaryDropdown(false);
                   }}
                 >
-                  <MdIcons.MdOutlineAddCircleOutline size={20} />{" "}
-                  <span>Create Compensation</span>
-                </li>
-                <li
-                  className={activeSubItem === "assign" ? "active" : ""}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleMenuClick(item, "assign");
-                  }}
-                >
-                  <MdIcons.MdOutlineAssignmentInd size={20} />{" "}
-                  <span>Assign Compensation</span>
-                </li>
-                <li
-                  className={activeSubItem === "breakup" ? "active" : ""}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleMenuClick(item, "breakup");
-                  }}
-                >
-                  <MdIcons.MdOutlineAccountBalance size={20} />{" "}
-                  <span>Salary Breakup</span>
-                </li>
-                <li
-                  className={activeSubItem === "details" ? "active" : ""}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleMenuClick(item, "details");
-                  }}
-                >
-                  <MdIcons.MdOutlineTableChart size={20} />{" "}
-                  <span>Salary Details</span>
-                </li>
-              </ul>
+                  <MdIcons.MdOutlineHistory size={22} />
+                  <span>Mail Logs</span>
+                  <span className="arrow">
+                    {showMailLogsDropdown ? (
+                      <MdIcons.MdKeyboardArrowDown />
+                    ) : (
+                      <MdIcons.MdKeyboardArrowRight />
+                    )}
+                  </span>
+                </div>
+                {showMailLogsDropdown && (
+                  <ul className="desktop-submenu">
+                    <li
+                      className={
+                        activeSubItem === "logs-delivered" ? "active" : ""
+                      }
+                      onClick={() => handleMailLogClick("delivered")}
+                    >
+                      <MdIcons.MdOutlineCheckCircle size={20} />
+                      <span>Delivered Mail Logs</span>
+                    </li>
+                    <li
+                      className={
+                        activeSubItem === "logs-failed" ? "active" : ""
+                      }
+                      onClick={() => handleMailLogClick("failed")}
+                    >
+                      <MdIcons.MdOutlineErrorOutline size={20} />
+                      <span>Failed Mail Logs</span>
+                    </li>
+                  </ul>
+                )}
+              </li>
             )}
-
-            {item.path === "/TaskManagement" && showTaskDropdown && (
-              <ul className="desktop-submenu">
-                {/* Admin Task Management is available to Admin and CEO */}
-                {(user?.role === "Admin" || user?.role === "CEO") && (
-                  <li
-                    className={activeSubItem === "admin" ? "active" : ""}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleMenuClick(item, "admin");
-                    }}
-                  >
-                    <MdIcons.MdOutlineAdminPanelSettings size={20} />
-                    <span>Admin Task Management</span>
-                  </li>
-                )}
-
-                {/* 2. Tasks-HR – visible only to HR */}
-                {user?.role === "HR" && (
-                  <li
-                    className={activeSubItem === "hr" ? "active" : ""}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleMenuClick(item, "hr");
-                    }}
-                  >
-                    <MdIcons.MdOutlineAdminPanelSettings size={20} />
-                    <span>Tasks-HR</span>
-                  </li>
-                )}
-
-                {/* 3. My Team Tasks – visible if user has subordinates (including HR) */}
-                {!loadingSubordinates && hasSubordinates && (
-                  <li
-                    className={activeSubItem === "team" ? "active" : ""}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleMenuClick(item, "team");
-                    }}
-                  >
-                    <MdIcons.MdPeopleAlt size={20} />
-                    <span>My Team Tasks</span>
-                  </li>
-                )}
-
-                {/* 4. My Tasks – visible to everyone except pure Admin */}
-                {user?.role !== "Admin" && user?.role !== "CEO" && (
-                  <li
-                    className={
-                      activeSubItem === "employee" || !activeSubItem
-                        ? "active"
-                        : ""
-                    }
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleMenuClick(item, "employee");
-                    }}
-                  >
-                    <MdIcons.MdPerson size={20} />
-                    <span>My Tasks</span>
-                  </li>
-                )}
-              </ul>
-            )}
-
-            {item.path === "/Salary_Statement" && showSalaryDropdown && (
-              <ul className="desktop-submenu">
-                <li
-                  className={activeSubItem === "statement" ? "active" : ""}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleMenuClick(item, "statement");
-                  }}
-                >
-                  <MdIcons.MdOutlineReceiptLong size={20} />{" "}
-                  <span>View Salary Statement</span>
-                </li>
-                <li
-                  className={activeSubItem === "payslip" ? "active" : ""}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleMenuClick(item, "payslip");
-                  }}
-                >
-                  <MdIcons.MdOutlineDescription size={20} />{" "}
-                  <span>Generate Payslip</span>
-                </li>
-              </ul>
-            )}
-          </li>
+          </React.Fragment>
         );
       })}
     </ul>

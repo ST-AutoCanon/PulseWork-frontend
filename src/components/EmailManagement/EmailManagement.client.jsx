@@ -1,10 +1,14 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import axios from "axios";
 import {
   REPORT_COMPONENT_OPTIONS as REPORT_TYPES,
   SUB_OPTIONS,
 } from "../Report/ReportConstants";
+import { getApiBase } from "../Report/ReportUtils";
+import { useAuth } from "../../context/AuthProvider.client";
+import * as MdIcons from "react-icons/md";
 import "./EmailManagement.css";
 
 const CATEGORY_TEMPLATES = {
@@ -375,16 +379,24 @@ const CATEGORY_TEMPLATES = {
     },
   ],
 };
-
-const AVAILABLE_PROJECTS = ["Project Alpha", "Project Omega", "Project Nova"];
-const AVAILABLE_DEPARTMENTS = ["Finance", "Operations", "HR", "Sales"];
-const SEND_TO_TYPES = [
-  "Specific Users",
-  "Groups",
-  "Departments",
-  "All Employees",
+const SEND_TO_TYPES = ["Specific Users", "Projects", "Groups", "All Employees"];
+const FREQUENCY_OPTIONS = [
+  "Daily",
+  "Weekly",
+  "Fortnightly",
+  "Monthly",
+  "Quarterly",
+  "Every 6 Months",
+  "Yearly",
 ];
-const FREQUENCY_OPTIONS = ["Daily", "Weekly", "Monthly"];
+const REPORT_PERIOD_OPTIONS = [
+  "Daily",
+  "Weekly",
+  "Fortnightly",
+  "Monthly",
+  "Every 6 Months",
+  "Yearly",
+];
 const WEEK_DAYS = [
   "Monday",
   "Tuesday",
@@ -395,60 +407,14 @@ const WEEK_DAYS = [
   "Sunday",
 ];
 
+const CUSTOM_REPORT_TYPE = {
+  id: "custom_all",
+  value: "custom_all",
+  label: "Custom Report (All Fields)",
+  description: "Create a report using any field from any report type.",
+};
 const REPORT_TYPES_PER_PAGE = 3;
 const CATEGORIES_PER_PAGE = 3;
-
-const REPORT_OPTION_CONFIG = {
-  project_status: {
-    scopeLabel: "Report Scope",
-    projectLabel: "Select Projects to Review",
-    departmentLabel: "Select Departments (Optional)",
-    showProjects: true,
-    showDepartments: true,
-  },
-  reimbursement: {
-    scopeLabel: "Report Scope",
-    projectLabel: "Select Projects (Optional)",
-    departmentLabel: "Select Departments (Optional)",
-    showProjects: true,
-    showDepartments: true,
-  },
-  asset_details: {
-    scopeLabel: "Asset Scope",
-    projectLabel: "Select Asset Categories (Optional)",
-    departmentLabel: "Select Departments / Locations",
-    showProjects: false,
-    showDepartments: true,
-  },
-  task_time_frame: {
-    scopeLabel: "Task Scope",
-    projectLabel: "Select Task Projects",
-    departmentLabel: "Select Departments (Optional)",
-    showProjects: true,
-    showDepartments: true,
-  },
-  status_update: {
-    scopeLabel: "Status Scope",
-    projectLabel: "Select Projects to Track",
-    departmentLabel: "Select Departments (Optional)",
-    showProjects: true,
-    showDepartments: true,
-  },
-  department: {
-    scopeLabel: "Department Scope",
-    projectLabel: "Select Projects (Optional)",
-    departmentLabel: "Select Departments to Include",
-    showProjects: false,
-    showDepartments: true,
-  },
-  general: {
-    scopeLabel: "Report Scope",
-    projectLabel: "Select Projects (Optional)",
-    departmentLabel: "Select Departments (Optional)",
-    showProjects: true,
-    showDepartments: true,
-  },
-};
 
 /* Soft color accents for report-type cards (cycles if more than 6) */
 const REPORT_TYPE_COLORS = ["purple", "teal", "blue", "orange", "pink", "cyan"];
@@ -462,6 +428,62 @@ function formatDateLabel(value) {
   });
 }
 
+function formatInputDate(date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function getRollingReportRange(period, referenceDate = new Date()) {
+  const end = new Date(
+    referenceDate.getFullYear(),
+    referenceDate.getMonth(),
+    referenceDate.getDate() - 1,
+  );
+  let start;
+  if (period === "Daily") {
+    start = new Date(end);
+  } else if (period === "Weekly" || period === "Fortnightly") {
+    start = new Date(end);
+    start.setDate(start.getDate() - (period === "Weekly" ? 6 : 13));
+  } else if (period === "Monthly") {
+    const previousMonthEnd = new Date(
+      referenceDate.getFullYear(),
+      referenceDate.getMonth(),
+      0,
+    );
+    start = new Date(
+      previousMonthEnd.getFullYear(),
+      previousMonthEnd.getMonth(),
+      1,
+    );
+    end.setTime(previousMonthEnd.getTime());
+  } else if (period === "Every 6 Months") {
+    const previousMonthEnd = new Date(
+      referenceDate.getFullYear(),
+      referenceDate.getMonth(),
+      0,
+    );
+    start = new Date(
+      previousMonthEnd.getFullYear(),
+      previousMonthEnd.getMonth() - 5,
+      1,
+    );
+    end.setTime(previousMonthEnd.getTime());
+  } else {
+    const previousYearEnd = new Date(referenceDate.getFullYear(), 0, 0);
+    start = new Date(previousYearEnd.getFullYear(), 0, 1);
+    end.setTime(previousYearEnd.getTime());
+  }
+  return { startDate: formatInputDate(start), endDate: formatInputDate(end) };
+}
+
+function formatFrequencyLabel(value) {
+  const labels = { six_months: "Every 6 Months", yearly: "Yearly" };
+  return (
+    labels[value] ||
+    `${value?.[0]?.toUpperCase() || "W"}${value?.slice(1) || "eekly"}`
+  );
+}
+
 function parseChips(rawValue) {
   return rawValue
     .split(/[,;\n]+/)
@@ -470,10 +492,21 @@ function parseChips(rawValue) {
 }
 
 function getReportCategories(reportType) {
+  if (reportType === "custom_all") {
+    return [
+      {
+        id: "custom_all",
+        label: "All Fields Custom Report",
+        description: "Select any fields from any report type.",
+        isCustom: true,
+      },
+    ];
+  }
   return CATEGORY_TEMPLATES[reportType] || CATEGORY_TEMPLATES.employees;
 }
 
 function getReportFields(reportType, categoryId) {
+  if (reportType === "custom_all") return [];
   const fields = SUB_OPTIONS[reportType] || [];
   const category = getReportCategories(reportType).find(
     (item) => item.id === categoryId,
@@ -481,11 +514,162 @@ function getReportFields(reportType, categoryId) {
   if (!category?.fieldKeys) return fields;
   const keys = new Set(category.fieldKeys);
   const filtered = fields.filter((field) => keys.has(field.key));
-  return filtered.length > 0 ? filtered : fields;
+  return filtered;
 }
 
-export default function EmailManagement() {
+function buildApiHeaders(employeeId, orgId) {
+  return {
+    "x-api-key":
+      process.env.NEXT_PUBLIC_API_KEY || process.env.REACT_APP_API_KEY || "",
+    "x-employee-id": employeeId,
+    "x-org-id": orgId,
+    Accept: "application/json",
+  };
+}
+
+function EmailManagementLogs({ view }) {
+  const isDelivered = view === "delivered";
+  const title = isDelivered ? "Delivered Mail Logs" : "Failed Mail Logs";
+  const [search, setSearch] = useState("");
+  const [period, setPeriod] = useState("30");
+  const columns = isDelivered
+    ? ["Recipient", "Subject", "Mail type", "Sent at", "Status"]
+    : ["Recipient", "Subject", "Mail type", "Attempted at", "Failure reason"];
+  const StatusIcon = isDelivered
+    ? MdIcons.MdOutlineCheckCircle
+    : MdIcons.MdOutlineErrorOutline;
+
+  return (
+    <div
+      className={`em-page em-logs-page ${
+        isDelivered ? "is-delivered" : "is-failed"
+      }`}
+    >
+      <header className="em-logs-header">
+        <div>
+          <span className="em-logs-eyebrow">EMAIL OPERATIONS</span>
+          <h1>{title}</h1>
+          <p>
+            Review delivery activity and troubleshoot messages sent from your
+            organization.
+          </p>
+        </div>
+        <div
+          className={`em-logs-status-icon ${isDelivered ? "success" : "error"}`}
+          aria-hidden="true"
+        >
+          <StatusIcon size={24} />
+        </div>
+      </header>
+
+      <section className="em-logs-summary" aria-label="Mail log summary">
+        <article className="em-logs-summary-card">
+          <span>Total messages</span>
+          <strong>—</strong>
+          <small>For the selected period</small>
+        </article>
+        <article className="em-logs-summary-card">
+          <span>
+            {isDelivered ? "Successfully delivered" : "Delivery failures"}
+          </span>
+          <strong>—</strong>
+          <small>
+            {isDelivered ? "Confirmed by mail service" : "Need attention"}
+          </small>
+        </article>
+        <article className="em-logs-summary-card">
+          <span>{isDelivered ? "Delivery rate" : "Most recent failure"}</span>
+          <strong>—</strong>
+          <small>
+            {isDelivered ? "Across all messages" : "No event data available"}
+          </small>
+        </article>
+      </section>
+
+      <section className="em-logs-table-card">
+        <div className="em-logs-toolbar">
+          <div>
+            <h2>Message activity</h2>
+            <p>Search and review individual email events.</p>
+          </div>
+          <div className="em-logs-filters">
+            <label className="em-logs-search">
+              <MdIcons.MdOutlineSearch size={19} aria-hidden="true" />
+              <input
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search recipients or subject"
+                aria-label="Search mail logs"
+              />
+            </label>
+            <label className="em-logs-period">
+              <MdIcons.MdOutlineCalendarToday size={17} aria-hidden="true" />
+              <select
+                value={period}
+                onChange={(event) => setPeriod(event.target.value)}
+                aria-label="Mail log time period"
+              >
+                <option value="7">Last 7 days</option>
+                <option value="30">Last 30 days</option>
+                <option value="90">Last 90 days</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div className="em-logs-table-wrap">
+          <table className="em-logs-table">
+            <thead>
+              <tr>
+                {columns.map((column) => (
+                  <th key={column}>{column}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td colSpan={columns.length}>
+                  <div className="em-logs-empty">
+                    <span
+                      className={`em-logs-empty-icon ${
+                        isDelivered ? "success" : "error"
+                      }`}
+                      aria-hidden="true"
+                    >
+                      <StatusIcon size={25} />
+                    </span>
+                    <h3>
+                      No {isDelivered ? "delivery" : "failure"} events available
+                    </h3>
+                    <p>
+                      This view is ready for mail activity. Log data will appear
+                      here when delivery logging is connected.
+                    </p>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function EmailManagementConfiguration() {
+  const { user, hydrated } = useAuth();
+  const employeeId = user?.employeeId ?? user?.id ?? "";
+  const orgId = user?.orgId ?? user?.org_id ?? "";
+  const userEmail = user?.email || "";
+  // Add custom_all as a top-level report type
+  const ALL_REPORT_TYPES = useMemo(
+    () => [CUSTOM_REPORT_TYPE, ...(REPORT_TYPES || [])],
+    [REPORT_TYPES],
+  );
   const [selectedReportType, setSelectedReportType] = useState("attendance");
+  const [customSourceIndex, setCustomSourceIndex] = useState(0);
+  const [customReportFieldsByType, setCustomReportFieldsByType] = useState({});
   const [reportTypePage, setReportTypePage] = useState(0);
   const [selectedCategory, setSelectedCategory] =
     useState("attendance_summary");
@@ -495,47 +679,193 @@ export default function EmailManagement() {
       .slice(0, 7)
       .map((field) => field.key),
   );
-  const [selectedReportScope, setSelectedReportScope] =
-    useState("All Employees");
-  const [selectedProjects, setSelectedProjects] = useState([
-    AVAILABLE_PROJECTS[0],
-  ]);
-  const [selectedDepartments, setSelectedDepartments] = useState([
-    AVAILABLE_DEPARTMENTS[0],
-  ]);
+  const [projects, setProjects] = useState([]);
+  const [selectedProjects, setSelectedProjects] = useState([]);
+  const [groups, setGroups] = useState([]);
+  const [selectedGroupIds, setSelectedGroupIds] = useState([]);
+  const [groupName, setGroupName] = useState("");
+  const [groupEmails, setGroupEmails] = useState([]);
+  const [groupEmailInput, setGroupEmailInput] = useState("");
+  const [editingGroupId, setEditingGroupId] = useState("");
+  const [savingGroup, setSavingGroup] = useState(false);
   const [sendToType, setSendToType] = useState("Specific Users");
-  const [sendToValues, setSendToValues] = useState([
-    "finance.head@company.com",
-    "account.manager@company.com",
-  ]);
+  const [sendToValues, setSendToValues] = useState([]);
   const [sendToInput, setSendToInput] = useState("");
-  const [ccValues, setCcValues] = useState(["ceo@company.com"]);
+  const [recipientSuggestions, setRecipientSuggestions] = useState([]);
+  const [ccValues, setCcValues] = useState([]);
   const [ccInput, setCcInput] = useState("");
   const [bccValues, setBccValues] = useState([]);
   const [bccInput, setBccInput] = useState("");
   const [frequency, setFrequency] = useState("Weekly");
-  const [repeatEvery, setRepeatEvery] = useState(1);
-  const [repeatOn, setRepeatOn] = useState("Monday");
+  const [reportPeriod, setReportPeriod] = useState("Weekly");
+  const [repeatOn, setRepeatOn] = useState(["Monday"]);
+  const [monthlyDay, setMonthlyDay] = useState(new Date().getDate());
   const [time, setTime] = useState("09:00");
-  const [startDate, setStartDate] = useState("2025-05-20");
-  const [endDate, setEndDate] = useState("");
+  const [startDate, setStartDate] = useState(() => {
+    const today = new Date();
+    return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  });
+  const { startDate: reportStartDate, endDate: reportEndDate } =
+    getRollingReportRange(reportPeriod);
   const [endAfterOccurrences, setEndAfterOccurrences] = useState(10);
   const [noEndDate, setNoEndDate] = useState(true);
-  const [previewEmail] = useState("john.doe@company.com");
-  const [emailSubject, setEmailSubject] = useState("Weekly Attendance Report");
+  const [emailSubject, setEmailSubject] = useState("Attendance Report");
   const [emailBody, setEmailBody] = useState(
     "Please find attached the selected report fields for the scheduled period.",
   );
+  const [attachmentFormat, setAttachmentFormat] = useState("excel");
   const [sendingEnabled, setSendingEnabled] = useState(true);
+  const [previewRows, setPreviewRows] = useState([]);
+  const [previewTotalRows, setPreviewTotalRows] = useState(0);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState("");
+  const [pageError, setPageError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [schedules, setSchedules] = useState([]);
+  const [scheduleId, setScheduleId] = useState("");
+
+  const loadSchedule = (schedule) => {
+    if (!schedule) return;
+    setScheduleId(String(schedule.id));
+    setSelectedReportType(schedule.reportType);
+    setSelectedCategory(
+      schedule.categoryId || getReportCategories(schedule.reportType)[0]?.id,
+    );
+    setSelectedFields(schedule.fields || []);
+    if (schedule.reportType === "custom_all") {
+      const sourceFields =
+        schedule.reportFieldsByType ||
+        Object.fromEntries(
+          (schedule.reportSources || []).map((source) => [
+            source.reportType,
+            source.fields,
+          ]),
+        );
+      const firstSourceIndex = Math.max(
+        0,
+        REPORT_TYPES.findIndex((type) => sourceFields[type.value]?.length),
+      );
+      setCustomReportFieldsByType(sourceFields);
+      setCustomSourceIndex(firstSourceIndex);
+      setSelectedFields(
+        sourceFields[REPORT_TYPES[firstSourceIndex]?.value] || [],
+      );
+    } else {
+      setCustomReportFieldsByType({});
+    }
+    setSelectedProjects(schedule.projects || []);
+    setSelectedGroupIds(schedule.groupIds || []);
+    setSendToType(
+      {
+        specific: "Specific Users",
+        groups: "Groups",
+        projects: "Projects",
+        all: "All Employees",
+      }[schedule.recipientType] || "Specific Users",
+    );
+    setSendToValues(schedule.recipients || []);
+    setCcValues(schedule.cc || []);
+    setBccValues(schedule.bcc || []);
+    setEmailSubject(schedule.subject || "Report email");
+    setEmailBody(schedule.body || "");
+    setAttachmentFormat(schedule.attachmentFormat === "pdf" ? "pdf" : "excel");
+    setFrequency(formatFrequencyLabel(schedule.frequency || "weekly"));
+    setReportPeriod(
+      formatFrequencyLabel(
+        schedule.reportPeriod || schedule.frequency || "weekly",
+      ),
+    );
+    setRepeatOn(
+      Array.isArray(schedule.repeatOn)
+        ? schedule.repeatOn
+        : [schedule.repeatOn || "Monday"],
+    );
+    setMonthlyDay(
+      schedule.dayOfMonth ||
+        new Date(schedule.startDate || startDate).getDate(),
+    );
+    setTime(schedule.time || "09:00");
+    setStartDate(schedule.startDate || startDate);
+    setNoEndDate(schedule.noEndDate !== false);
+    setEndAfterOccurrences(schedule.endAfterOccurrences || 1);
+    setSendingEnabled(schedule.enabled !== false);
+  };
+
+  useEffect(() => {
+    if (!hydrated || !orgId) return;
+    let active = true;
+    const headers = buildApiHeaders(employeeId, orgId);
+    const optionsRequest = axios.get(
+      `${getApiBase()}/api/email-reports/options`,
+      {
+        withCredentials: true,
+        headers,
+      },
+    );
+    const schedulesRequest = axios.get(`${getApiBase()}/api/email-reports`, {
+      withCredentials: true,
+      headers,
+    });
+    Promise.all([optionsRequest, schedulesRequest])
+      .then(([optionsResponse, schedulesResponse]) => {
+        if (!active) return;
+        setProjects(optionsResponse.data?.projects || []);
+        const savedSchedules = Array.isArray(schedulesResponse.data)
+          ? schedulesResponse.data
+          : [];
+        setSchedules(savedSchedules);
+        setGroups(optionsResponse.data?.groups || []);
+      })
+      .catch((error) => {
+        if (active)
+          setPageError(
+            error.response?.data?.message ||
+              "Unable to load email report configuration.",
+          );
+      });
+    return () => {
+      active = false;
+    };
+  }, [hydrated, orgId, employeeId]);
+
+  useEffect(() => {
+    const query = sendToInput.trim();
+    if (
+      !hydrated ||
+      !orgId ||
+      sendToType !== "Specific Users" ||
+      query.length < 2
+    ) {
+      setRecipientSuggestions([]);
+      return;
+    }
+    const timer = setTimeout(() => {
+      axios
+        .get(`${getApiBase()}/api/report/search-employees`, {
+          params: { q: query, limit: 8 },
+          withCredentials: true,
+          headers: buildApiHeaders(employeeId, orgId),
+        })
+        .then((response) =>
+          setRecipientSuggestions(
+            Array.isArray(response.data) ? response.data : [],
+          ),
+        )
+        .catch(() => setRecipientSuggestions([]));
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [hydrated, orgId, employeeId, sendToType, sendToInput]);
 
   /* ── Report types pagination ── */
   const totalReportPages = Math.max(
     1,
-    Math.ceil((REPORT_TYPES?.length || 0) / REPORT_TYPES_PER_PAGE),
+    Math.ceil((ALL_REPORT_TYPES.length || 0) / REPORT_TYPES_PER_PAGE),
   );
 
   const visibleReportTypes = useMemo(() => {
-    const list = REPORT_TYPES || [];
+    const list = ALL_REPORT_TYPES;
     const start = reportTypePage * REPORT_TYPES_PER_PAGE;
     return list.slice(start, start + REPORT_TYPES_PER_PAGE).map((type, i) => ({
       ...type,
@@ -545,7 +875,7 @@ export default function EmailManagement() {
             REPORT_TYPE_COLORS.length
         ],
     }));
-  }, [reportTypePage]);
+  }, [reportTypePage, ALL_REPORT_TYPES]);
 
   const reportCategories = useMemo(
     () => getReportCategories(selectedReportType),
@@ -567,29 +897,504 @@ export default function EmailManagement() {
     return found?.label || reportCategories[0]?.label || "Report";
   }, [reportCategories, selectedCategory]);
 
-  const selectedCategoryTemplate = reportCategories.find(
-    (item) => item.id === selectedCategory,
-  );
-
   const availableReportFields = useMemo(
-    () => getReportFields(selectedReportType, selectedCategory),
-    [selectedReportType, selectedCategory],
-  );
-
-  const selectedFieldDetails = useMemo(
     () =>
-      availableReportFields.filter((field) =>
-        selectedFields.includes(field.key),
-      ),
-    [availableReportFields, selectedFields],
+      selectedReportType === "custom_all"
+        ? SUB_OPTIONS[REPORT_TYPES[customSourceIndex]?.value] || []
+        : getReportFields(selectedReportType, selectedCategory),
+    [selectedReportType, selectedCategory, customSourceIndex],
   );
 
-  const reportOptionConfig = REPORT_OPTION_CONFIG[selectedCategory] || {
-    scopeLabel: "Report Scope",
-    projectLabel: "Select Projects (Optional)",
-    departmentLabel: "Select Departments (Optional)",
-    showProjects: selectedReportType.includes("tasks"),
-    showDepartments: true,
+  const selectedFieldDetails = useMemo(() => {
+    if (selectedReportType !== "custom_all") {
+      return availableReportFields.filter((field) =>
+        selectedFields.includes(field.key),
+      );
+    }
+
+    const allSelected = {
+      ...customReportFieldsByType,
+      [REPORT_TYPES[customSourceIndex]?.value]: selectedFields,
+    };
+    const fieldMap = new Map();
+    Object.entries(allSelected).forEach(([reportType, keys]) => {
+      (SUB_OPTIONS[reportType] || []).forEach((field) => {
+        if (keys.includes(field.key) && !fieldMap.has(field.key)) {
+          fieldMap.set(field.key, field);
+        }
+      });
+    });
+    return [{ key: "report_type", label: "Report Type" }, ...fieldMap.values()];
+  }, [
+    selectedReportType,
+    availableReportFields,
+    selectedFields,
+    customReportFieldsByType,
+    customSourceIndex,
+  ]);
+
+  const activeCustomReportType =
+    REPORT_TYPES[customSourceIndex] || REPORT_TYPES[0];
+  const customReportSources = useMemo(() => {
+    if (selectedReportType !== "custom_all") return [];
+    const selections = {
+      ...customReportFieldsByType,
+      [activeCustomReportType.value]: selectedFields,
+    };
+    return REPORT_TYPES.filter((type) => selections[type.value]?.length).map(
+      (type) => ({
+        reportType: type.value,
+        reportLabel: type.label,
+        fields: selections[type.value],
+      }),
+    );
+  }, [
+    selectedReportType,
+    customReportFieldsByType,
+    activeCustomReportType,
+    selectedFields,
+  ]);
+
+  const reportFieldKeys = useMemo(
+    () =>
+      selectedReportType === "custom_all"
+        ? [...new Set(customReportSources.flatMap((source) => source.fields))]
+        : selectedFields,
+    [selectedReportType, customReportSources, selectedFields],
+  );
+
+  const previewGroups = useMemo(() => {
+    if (selectedReportType === "custom_all") {
+      return customReportSources.map((source) => ({
+        key: source.reportType,
+        label: source.reportLabel,
+        fields: (SUB_OPTIONS[source.reportType] || []).filter((field) =>
+          source.fields.includes(field.key),
+        ),
+        rows: previewRows.filter(
+          (row) => row.report_type === source.reportLabel,
+        ),
+      }));
+    }
+    const report = ALL_REPORT_TYPES.find(
+      (item) => item.value === selectedReportType,
+    );
+    return [
+      {
+        key: selectedReportType,
+        label: report?.label || categoryLabel,
+        fields: selectedFieldDetails,
+        rows: previewRows,
+      },
+    ];
+  }, [
+    selectedReportType,
+    customReportSources,
+    previewRows,
+    ALL_REPORT_TYPES,
+    categoryLabel,
+    selectedFieldDetails,
+  ]);
+
+  const buildSchedulePayload = (overrides = {}) => ({
+    id: scheduleId || undefined,
+    reportType: selectedReportType,
+    categoryId: selectedCategory,
+    fields: reportFieldKeys,
+    reportSources: customReportSources,
+    projects: sendToType === "Projects" ? selectedProjects : [],
+    groupIds: selectedGroupIds,
+    recipientType: {
+      "Specific Users": "specific",
+      Projects: "projects",
+      Groups: "groups",
+      "All Employees": "all",
+    }[sendToType],
+    recipients: sendToValues,
+    cc: ccValues,
+    bcc: bccValues,
+    subject: emailSubject,
+    body: emailBody,
+    attachmentFormat,
+    frequency,
+    reportPeriod,
+    repeatOn,
+    dayOfMonth: monthlyDay,
+    time,
+    startDate,
+    reportStartDate,
+    reportEndDate,
+    noEndDate,
+    endAfterOccurrences,
+    enabled: sendingEnabled,
+    ...overrides,
+  });
+
+  useEffect(() => {
+    if (!hydrated || !orgId) return;
+    if (!reportFieldKeys.length) {
+      setPreviewRows([]);
+      setPreviewTotalRows(0);
+      setPreviewError("Select at least one report field.");
+      setPreviewLoading(false);
+      return;
+    }
+    if (reportStartDate && reportEndDate && reportEndDate < reportStartDate) {
+      setPreviewRows([]);
+      setPreviewTotalRows(0);
+      setPreviewError("Report period end must be on or after the start date.");
+      setPreviewLoading(false);
+      return;
+    }
+    let active = true;
+    setPreviewLoading(true);
+    setPreviewError("");
+    setPreviewTotalRows(0);
+    const params = new URLSearchParams({
+      reportType: selectedReportType,
+      categoryId: selectedCategory,
+      fields: reportFieldKeys.join(","),
+      reportSources: JSON.stringify(customReportSources),
+      startDate: reportStartDate,
+      endDate: reportEndDate,
+      projects: (sendToType === "Projects" ? selectedProjects : []).join(","),
+    });
+    axios
+      .get(`${getApiBase()}/api/email-reports/preview?${params}`, {
+        withCredentials: true,
+        headers: buildApiHeaders(employeeId, orgId),
+      })
+      .then((response) => {
+        if (active) {
+          setPreviewRows(response.data?.rows || []);
+          setPreviewTotalRows(
+            response.data?.totalRows ?? response.data?.rows?.length ?? 0,
+          );
+        }
+      })
+      .catch((error) => {
+        if (active) {
+          setPreviewRows([]);
+          setPreviewTotalRows(0);
+          setPreviewError(
+            error.response?.data?.message || "Unable to load report preview.",
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setPreviewLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [
+    hydrated,
+    orgId,
+    selectedReportType,
+    selectedCategory,
+    selectedFields,
+    reportFieldKeys,
+    customReportSources,
+    reportStartDate,
+    reportEndDate,
+    selectedProjects,
+  ]);
+
+  const handleSave = async () => {
+    if (
+      attachmentFormat === "pdf" &&
+      reportFieldKeys.length + (selectedReportType === "custom_all" ? 1 : 0) >
+        13
+    ) {
+      setPageError(
+        "PDF email attachments are limited to 13 columns. Remove some fields first.",
+      );
+      return;
+    }
+    if (
+      ["Weekly", "Fortnightly"].includes(frequency) &&
+      repeatOn.length === 0
+    ) {
+      setPageError("Select at least one day for weekly delivery.");
+      return;
+    }
+    if (!reportFieldKeys.length || reportEndDate < reportStartDate) {
+      setPageError(
+        !reportFieldKeys.length
+          ? "Select at least one report field."
+          : "Report period end must be on or after the start date.",
+      );
+      return;
+    }
+    setSaving(true);
+    setPageError("");
+    try {
+      const { data } = await axios.post(
+        `${getApiBase()}/api/email-reports`,
+        buildSchedulePayload(),
+        { withCredentials: true, headers: buildApiHeaders(employeeId, orgId) },
+      );
+      setScheduleId(String(data.id));
+      const { data: saved } = await axios.get(
+        `${getApiBase()}/api/email-reports`,
+        {
+          withCredentials: true,
+          headers: buildApiHeaders(employeeId, orgId),
+        },
+      );
+      setSchedules(Array.isArray(saved) ? saved : []);
+      setPageError("Configuration saved.");
+    } catch (error) {
+      setPageError(
+        error.response?.data?.message || "Unable to save configuration.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleCreateGroup = async () => {
+    const emails = Array.from(
+      new Set([...groupEmails, ...parseChips(groupEmailInput)]),
+    );
+    if (!groupName.trim() || !emails.length) {
+      setPageError("Enter a group name and at least one email address.");
+      return;
+    }
+    setSavingGroup(true);
+    setPageError("");
+    try {
+      const { data } = await axios({
+        method: editingGroupId ? "put" : "post",
+        url: editingGroupId
+          ? `${getApiBase()}/api/email-reports/groups/${editingGroupId}`
+          : `${getApiBase()}/api/email-reports/groups`,
+        data: { name: groupName.trim(), emails },
+        withCredentials: true,
+        headers: buildApiHeaders(employeeId, orgId),
+      });
+      setGroups((current) =>
+        editingGroupId
+          ? current.map((group) =>
+              String(group.id) === String(data.id) ? data : group,
+            )
+          : [...current, data],
+      );
+      setSelectedGroupIds((current) => [
+        ...new Set([...current, String(data.id)]),
+      ]);
+      setEditingGroupId("");
+      setGroupName("");
+      setGroupEmails([]);
+      setGroupEmailInput("");
+    } catch (error) {
+      setPageError(
+        error.response?.data?.message || "Unable to create recipient group.",
+      );
+    } finally {
+      setSavingGroup(false);
+    }
+  };
+
+  const handleEditGroup = (group) => {
+    setEditingGroupId(String(group.id));
+    setGroupName(group.name);
+    setGroupEmails(group.emails || []);
+    setGroupEmailInput("");
+    setPageError("");
+  };
+
+  const handleDeleteGroup = async (group) => {
+    if (!window.confirm(`Delete recipient group "${group.name}"?`)) return;
+    try {
+      await axios.delete(
+        `${getApiBase()}/api/email-reports/groups/${group.id}`,
+        {
+          withCredentials: true,
+          headers: buildApiHeaders(employeeId, orgId),
+        },
+      );
+      setGroups((current) =>
+        current.filter((item) => String(item.id) !== String(group.id)),
+      );
+      setSelectedGroupIds((current) =>
+        current.filter((id) => id !== String(group.id)),
+      );
+      if (String(group.id) === editingGroupId) {
+        setEditingGroupId("");
+        setGroupName("");
+        setGroupEmails([]);
+      }
+    } catch (error) {
+      setPageError(
+        error.response?.data?.message || "Unable to delete recipient group.",
+      );
+    }
+  };
+
+  const handleTestEmail = async () => {
+    if (
+      attachmentFormat === "pdf" &&
+      reportFieldKeys.length + (selectedReportType === "custom_all" ? 1 : 0) >
+        13
+    ) {
+      setPageError(
+        "PDF email attachments are limited to 13 columns. Remove some fields first.",
+      );
+      return;
+    }
+    if (!reportFieldKeys.length || reportEndDate < reportStartDate) {
+      setPageError(
+        !reportFieldKeys.length
+          ? "Select at least one report field."
+          : "Report period end must be on or after the start date.",
+      );
+      return;
+    }
+    if (!userEmail) {
+      setPageError(
+        "Your account does not have an email address for the test message.",
+      );
+      return;
+    }
+    setTesting(true);
+    setPageError("");
+    try {
+      await axios.post(
+        `${getApiBase()}/api/email-reports/test`,
+        buildSchedulePayload({
+          id: undefined,
+          recipientType: "specific",
+          recipients: [userEmail],
+          cc: [],
+          bcc: [],
+        }),
+        { withCredentials: true, headers: buildApiHeaders(employeeId, orgId) },
+      );
+      setPageError(`Test email sent to ${userEmail}.`);
+    } catch (error) {
+      setPageError(
+        error.response?.data?.message || "Unable to send test email.",
+      );
+    } finally {
+      setTesting(false);
+    }
+  };
+
+  const handleDownload = async () => {
+    if (!reportFieldKeys.length || reportEndDate < reportStartDate) {
+      setPageError(
+        !reportFieldKeys.length
+          ? "Select at least one report field."
+          : "Report period end must be on or after the start date.",
+      );
+      return;
+    }
+    try {
+      const params = new URLSearchParams({
+        reportType: selectedReportType,
+        categoryId: selectedCategory,
+        fields: reportFieldKeys.join(","),
+        reportSources: JSON.stringify(customReportSources),
+        startDate: reportStartDate,
+        endDate: reportEndDate,
+        projects: (sendToType === "Projects" ? selectedProjects : []).join(","),
+      });
+      const response = await axios.get(
+        `${getApiBase()}/api/email-reports/download?${params}`,
+        {
+          responseType: "blob",
+          withCredentials: true,
+          headers: buildApiHeaders(employeeId, orgId),
+        },
+      );
+      const link = document.createElement("a");
+      link.href = window.URL.createObjectURL(response.data);
+      link.download = `${selectedReportType}_report.xlsx`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(link.href);
+    } catch (error) {
+      setPageError(
+        error.response?.data?.message || "Unable to download report.",
+      );
+    }
+  };
+
+  const handleDownloadPdf = async () => {
+    const columnCount =
+      reportFieldKeys.length + (selectedReportType === "custom_all" ? 1 : 0);
+    if (columnCount > 13) {
+      setPageError(
+        "PDF export supports a maximum of 13 columns. Remove some fields first.",
+      );
+      return;
+    }
+    if (!reportFieldKeys.length || reportEndDate < reportStartDate) {
+      setPageError(
+        !reportFieldKeys.length
+          ? "Select at least one report field."
+          : "Report period end must be on or after the start date.",
+      );
+      return;
+    }
+    setDownloadingPdf(true);
+    setPageError("");
+    try {
+      const params = new URLSearchParams({
+        reportType: selectedReportType,
+        categoryId: selectedCategory,
+        fields: reportFieldKeys.join(","),
+        reportSources: JSON.stringify(customReportSources),
+        startDate: reportStartDate,
+        endDate: reportEndDate,
+        projects: (sendToType === "Projects" ? selectedProjects : []).join(","),
+      });
+      const response = await axios.get(
+        `${getApiBase()}/api/email-reports/download-pdf?${params}`,
+        {
+          responseType: "blob",
+          withCredentials: true,
+          headers: buildApiHeaders(employeeId, orgId),
+        },
+      );
+      const link = document.createElement("a");
+      link.href = window.URL.createObjectURL(response.data);
+      link.download = `${selectedReportType}_report.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(link.href);
+    } catch (error) {
+      setPageError(
+        error.response?.data?.message || "Unable to download PDF report.",
+      );
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
+
+  const handleScheduleStatus = async (enabled) => {
+    setSendingEnabled(enabled);
+    if (!scheduleId) return;
+    try {
+      await axios.patch(
+        `${getApiBase()}/api/email-reports/${scheduleId}/status`,
+        { enabled },
+        { withCredentials: true, headers: buildApiHeaders(employeeId, orgId) },
+      );
+      setSchedules((items) =>
+        items.map((item) =>
+          item.id === Number(scheduleId) ? { ...item, enabled } : item,
+        ),
+      );
+    } catch (error) {
+      setSendingEnabled(!enabled);
+      setPageError(
+        error.response?.data?.message || "Unable to update schedule status.",
+      );
+    }
   };
 
   const handleReportTypeChange = (reportType) => {
@@ -598,14 +1403,28 @@ export default function EmailManagement() {
     setSelectedReportType(reportType);
     setSelectedCategory(nextCategory.id);
     setCategoryPage(0);
-    setSelectedFields(
-      getReportFields(reportType, nextCategory.id)
-        .slice(0, 7)
-        .map((field) => field.key),
-    );
+    setCustomReportFieldsByType({});
+    if (reportType === "custom_all") {
+      setCustomSourceIndex(0);
+      setSelectedFields([]);
+    } else {
+      setSelectedFields(
+        getReportFields(reportType, nextCategory.id)
+          .slice(0, 7)
+          .map((field) => field.key),
+      );
+    }
+    // Use ALL_REPORT_TYPES for label lookup
     setEmailSubject(
-      `${REPORT_TYPES.find((item) => item.value === reportType)?.label || "Report"} Report`,
+      `${ALL_REPORT_TYPES.find((item) => item.value === reportType)?.label || "Report"} Report`,
     );
+  };
+
+  const handleCustomSourceChange = (index) => {
+    const nextIndex = Math.max(0, Math.min(REPORT_TYPES.length - 1, index));
+    const nextReportType = REPORT_TYPES[nextIndex]?.value;
+    setCustomSourceIndex(nextIndex);
+    setSelectedFields(customReportFieldsByType[nextReportType] || []);
   };
 
   const handleCategoryChange = (categoryId) => {
@@ -618,11 +1437,16 @@ export default function EmailManagement() {
   };
 
   const toggleReportField = (fieldKey) => {
-    setSelectedFields((current) =>
-      current.includes(fieldKey)
-        ? current.filter((key) => key !== fieldKey)
-        : [...current, fieldKey],
-    );
+    const nextFields = selectedFields.includes(fieldKey)
+      ? selectedFields.filter((key) => key !== fieldKey)
+      : [...selectedFields, fieldKey];
+    setSelectedFields(nextFields);
+    if (selectedReportType === "custom_all" && activeCustomReportType) {
+      setCustomReportFieldsByType((current) => ({
+        ...current,
+        [activeCustomReportType.value]: nextFields,
+      }));
+    }
   };
 
   const previewSubject = useMemo(() => {
@@ -631,68 +1455,12 @@ export default function EmailManagement() {
         item.id === selectedReportType || item.value === selectedReportType,
     );
     const reportLabel = report?.label || "Report";
-    return `${emailSubject || reportLabel} — ${formatDateLabel(startDate)}${
-      endDate ? ` to ${formatDateLabel(endDate)}` : ""
+    return `${emailSubject || reportLabel} — ${formatDateLabel(reportStartDate)}${
+      reportEndDate ? ` to ${formatDateLabel(reportEndDate)}` : ""
     }`;
-  }, [selectedReportType, emailSubject, startDate, endDate]);
+  }, [selectedReportType, emailSubject, reportStartDate, reportEndDate]);
 
-  const summaryItems = useMemo(() => {
-    switch (selectedCategory) {
-      case "project_status":
-        return [
-          { label: "Active Projects", value: "12" },
-          { label: "Delayed Tasks", value: "18" },
-          { label: "Completed Milestones", value: "42" },
-          { label: "Pending Reviews", value: "8" },
-        ];
-      case "asset_details":
-        return [
-          { label: "Total Assets", value: "1,240" },
-          { label: "In Use", value: "842" },
-          { label: "Under Maintenance", value: "114" },
-          { label: "Unused Assets", value: "284" },
-        ];
-      case "task_time_frame":
-        return [
-          { label: "Tasks Completed", value: "128" },
-          { label: "Average Time", value: "3.2 days" },
-          { label: "High Priority", value: "34" },
-          { label: "Overdue", value: "9" },
-        ];
-      case "status_update":
-        return [
-          { label: "Open Issues", value: "15" },
-          { label: "Resolved", value: "74" },
-          { label: "In Review", value: "9" },
-          { label: "Pending", value: "12" },
-        ];
-      case "department":
-        return [
-          { label: "Department Goals", value: "3" },
-          { label: "Ongoing Initiatives", value: "7" },
-          { label: "Approvals Pending", value: "4" },
-          { label: "Team Members", value: "38" },
-        ];
-      case "general":
-        return [
-          { label: "Selected Metrics", value: "6" },
-          { label: "Filters Active", value: "4" },
-          { label: "Custom Views", value: "2" },
-          { label: "Scheduled Runs", value: "1" },
-        ];
-      default:
-        return [
-          { label: "Total Reimbursements", value: "₹ 1,45,230" },
-          { label: "Travel Reimbursement", value: "₹ 82,450 (57%)" },
-          { label: "Meals Reimbursement", value: "₹ 18,720 (13%)" },
-          { label: "Purchase Reimbursement", value: "₹ 32,800 (23%)" },
-          { label: "Other Reimbursement", value: "₹ 11,260 (7%)" },
-          { label: "Pending Approvals", value: "₹ 15,400" },
-        ];
-    }
-  }, [selectedCategory]);
-
-  const handleToggleOption = (value, currentValues, setValues) => {
+  const handleToggleOption = (value, setValues) => {
     setValues((prev) =>
       prev.includes(value)
         ? prev.filter((item) => item !== value)
@@ -729,15 +1497,51 @@ export default function EmailManagement() {
         </div>
         <div className="em-actions">
           <button
+            type="button"
             className="em-btn em-btn-secondary"
-            disabled={!sendingEnabled}
+            disabled={!sendingEnabled || testing || !userEmail}
+            onClick={handleTestEmail}
           >
-            Test Email
+            {testing ? "Sending Test..." : "Test Email"}
           </button>
-          <button className="em-btn em-btn-primary">
-            {sendingEnabled ? "Save Configuration" : "Save (Sending Stopped)"}
+          <button
+            type="button"
+            className="em-btn em-btn-primary"
+            disabled={saving}
+            onClick={handleSave}
+          >
+            {saving ? "Saving..." : "Save Configuration"}
           </button>
         </div>
+      </div>
+
+      {pageError && (
+        <p className="em-feedback" role="status">
+          {pageError}
+        </p>
+      )}
+
+      <div className="em-saved-config">
+        <label htmlFor="em-schedule-select">Saved configurations</label>
+        <select
+          id="em-schedule-select"
+          value={scheduleId}
+          onChange={(event) => {
+            const selected = schedules.find(
+              (item) => String(item.id) === event.target.value,
+            );
+            if (selected) loadSchedule(selected);
+            else setScheduleId("");
+          }}
+        >
+          <option value="">New configuration</option>
+          {schedules.map((schedule) => (
+            <option key={schedule.id} value={schedule.id}>
+              {schedule.subject || `${schedule.reportType} report`} (#
+              {schedule.id})
+            </option>
+          ))}
+        </select>
       </div>
 
       <div className="em-grid">
@@ -816,86 +1620,149 @@ export default function EmailManagement() {
           <section className="em-section">
             <div className="em-step-number">2</div>
             <div className="em-section-header">
-              <h2>Choose Custom Report Category</h2>
+              <h2>
+                {selectedReportType === "custom_all"
+                  ? "Choose Report Type"
+                  : "Choose Report Category"}
+              </h2>
             </div>
 
-            <div className="em-category-wrap">
-              <div className="em-category-grid">
-                {visibleCategories.map((category) => {
-                  const isNew = category.isCustom;
-                  const isSelected = selectedCategory === category.id;
-
-                  return (
-                    <button
-                      key={category.id}
-                      type="button"
-                      className={`em-category-card ${
-                        isSelected ? "selected" : ""
-                      } ${isNew ? "em-new-category" : ""}`}
-                      onClick={() => {
-                        handleCategoryChange(category.id);
-                      }}
-                    >
-                      <div className="em-category-card-top">
-                        <span
-                          className={`em-category-dot ${
-                            isNew ? "dot-new" : `dot-${category.id}`
-                          }`}
-                        />
-                        <strong>{category.label}</strong>
-                      </div>
-                      <p>{category.description}</p>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {totalCategoryPages > 1 && (
+            {selectedReportType === "custom_all" ? (
+              <div className="em-custom-source-picker">
+                <label htmlFor="em-custom-source">Report type fields</label>
+                <select
+                  id="em-custom-source"
+                  value={customSourceIndex}
+                  onChange={(event) =>
+                    handleCustomSourceChange(Number(event.target.value))
+                  }
+                >
+                  {REPORT_TYPES.map((type, index) => (
+                    <option key={type.value} value={index}>
+                      {type.label}
+                    </option>
+                  ))}
+                </select>
                 <div className="em-report-type-nav">
                   <span className="em-report-type-nav-info">
-                    {categoryPage + 1} / {totalCategoryPages}
+                    {customSourceIndex + 1} / {REPORT_TYPES.length} report types
                   </span>
                   <div className="em-report-type-nav-btns">
                     <button
                       type="button"
                       className="em-nav-btn"
-                      disabled={categoryPage === 0}
-                      onClick={() => setCategoryPage((p) => Math.max(0, p - 1))}
-                      aria-label="Previous categories"
+                      disabled={customSourceIndex === 0}
+                      onClick={() =>
+                        handleCustomSourceChange(customSourceIndex - 1)
+                      }
+                      aria-label="Previous custom report type"
                     >
                       ‹
                     </button>
                     <button
                       type="button"
                       className="em-nav-btn"
-                      disabled={categoryPage >= totalCategoryPages - 1}
+                      disabled={customSourceIndex >= REPORT_TYPES.length - 1}
                       onClick={() =>
-                        setCategoryPage((p) =>
-                          Math.min(totalCategoryPages - 1, p + 1),
-                        )
+                        handleCustomSourceChange(customSourceIndex + 1)
                       }
-                      aria-label="Next categories"
+                      aria-label="Next custom report type"
                     >
                       ›
                     </button>
                   </div>
                 </div>
-              )}
-            </div>
+              </div>
+            ) : (
+              <div className="em-category-wrap">
+                <div className="em-category-grid">
+                  {visibleCategories.map((category) => {
+                    const isNew = category.isCustom;
+                    const isSelected = selectedCategory === category.id;
+
+                    return (
+                      <button
+                        key={category.id}
+                        type="button"
+                        className={`em-category-card ${
+                          isSelected ? "selected" : ""
+                        } ${isNew ? "em-new-category" : ""}`}
+                        onClick={() => {
+                          handleCategoryChange(category.id);
+                        }}
+                      >
+                        <div className="em-category-card-top">
+                          <span
+                            className={`em-category-dot ${
+                              isNew ? "dot-new" : `dot-${category.id}`
+                            }`}
+                          />
+                          <strong>{category.label}</strong>
+                        </div>
+                        <p>{category.description}</p>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {totalCategoryPages > 1 && (
+                  <div className="em-report-type-nav">
+                    <span className="em-report-type-nav-info">
+                      {categoryPage + 1} / {totalCategoryPages}
+                    </span>
+                    <div className="em-report-type-nav-btns">
+                      <button
+                        type="button"
+                        className="em-nav-btn"
+                        disabled={categoryPage === 0}
+                        onClick={() =>
+                          setCategoryPage((p) => Math.max(0, p - 1))
+                        }
+                        aria-label="Previous categories"
+                      >
+                        ‹
+                      </button>
+                      <button
+                        type="button"
+                        className="em-nav-btn"
+                        disabled={categoryPage >= totalCategoryPages - 1}
+                        onClick={() =>
+                          setCategoryPage((p) =>
+                            Math.min(totalCategoryPages - 1, p + 1),
+                          )
+                        }
+                        aria-label="Next categories"
+                      >
+                        ›
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </section>
 
           {/* ── 3. Report Options ── */}
           <section className="em-section">
             <div className="em-step-number">3</div>
             <div className="em-section-header">
-              <h2>Report Options</h2>
+              <h2>
+                {selectedReportType === "custom_all"
+                  ? `${activeCustomReportType.label} Fields`
+                  : "Report Options"}
+              </h2>
             </div>
 
             <div className="em-field-row">
               <label>
-                Available Report Fields
+                {selectedReportType === "custom_all"
+                  ? `${activeCustomReportType.label} Available Fields`
+                  : "Available Report Fields"}
                 <span className="em-field-count">
-                  {selectedFieldDetails.length} selected
+                  {selectedReportType === "custom_all"
+                    ? selectedFields.length
+                    : selectedFieldDetails.length}{" "}
+                  selected
                 </span>
               </label>
               <div className="em-report-fields-grid">
@@ -917,133 +1784,115 @@ export default function EmailManagement() {
               </div>
             </div>
 
-            {selectedCategoryTemplate?.isCustom && (
-              <div className="em-email-editor">
-                <div className="em-editor-heading">
-                  <div>
-                    <h3>Design Custom Email</h3>
-                    <p>
-                      Write the subject and message that recipients will
-                      receive.
-                    </p>
-                  </div>
-                  <label className="em-send-toggle">
-                    <input
-                      type="checkbox"
-                      checked={sendingEnabled}
-                      onChange={(event) =>
-                        setSendingEnabled(event.target.checked)
-                      }
-                    />
-                    <span>
-                      {sendingEnabled ? "Sending enabled" : "Sending stopped"}
-                    </span>
-                  </label>
-                </div>
-                <div className="em-editor-grid">
-                  <div className="em-editor-form">
-                    <label>
-                      Subject
-                      <input
-                        type="text"
-                        value={emailSubject}
-                        onChange={(event) =>
-                          setEmailSubject(event.target.value)
-                        }
-                        placeholder="Enter email subject"
-                      />
-                    </label>
-                    <label>
-                      Email message
-                      <textarea
-                        value={emailBody}
-                        onChange={(event) => setEmailBody(event.target.value)}
-                        rows={6}
-                        placeholder="Write your email message"
-                      />
-                    </label>
-                  </div>
-                  <div className="em-editor-mini-preview">
-                    <span className="em-editor-preview-label">
-                      Live preview
-                    </span>
-                    <strong>{emailSubject || "Untitled report email"}</strong>
-                    <p>{emailBody || "Your email message will appear here."}</p>
-                    <small>
-                      {sendingEnabled
-                        ? "This configuration will send automatically."
-                        : "Sending is currently stopped."}
-                    </small>
-                  </div>
-                </div>
-              </div>
-            )}
-
             <div className="em-field-row">
-              <label>{reportOptionConfig.scopeLabel}</label>
+              <label htmlFor="em-report-period">Report Data Period</label>
               <select
-                value={selectedReportScope}
-                onChange={(e) => setSelectedReportScope(e.target.value)}
+                id="em-report-period"
+                value={reportPeriod}
+                onChange={(event) => setReportPeriod(event.target.value)}
               >
-                <option>All Employees</option>
-                <option>Selected Departments</option>
-                <option>Selected Projects</option>
+                {REPORT_PERIOD_OPTIONS.map((period) => (
+                  <option key={period} value={period}>
+                    {period}
+                  </option>
+                ))}
               </select>
+              <p className="em-recipient-note">
+                Uses the latest completed period:{" "}
+                {formatDateLabel(reportStartDate)} to{" "}
+                {formatDateLabel(reportEndDate)}.
+              </p>
             </div>
 
-            {reportOptionConfig.showProjects && (
-              <div className="em-field-row">
-                <label>{reportOptionConfig.projectLabel}</label>
-                <div className="em-option-chip-row">
-                  {AVAILABLE_PROJECTS.map((project) => (
-                    <button
-                      key={project}
-                      type="button"
-                      className={`em-chip-button ${
-                        selectedProjects.includes(project) ? "selected" : ""
-                      }`}
-                      onClick={() =>
-                        handleToggleOption(
-                          project,
-                          selectedProjects,
-                          setSelectedProjects,
-                        )
-                      }
-                    >
-                      {project}
-                    </button>
-                  ))}
+            <div className="em-email-editor">
+              <div className="em-editor-heading">
+                <div>
+                  <h3>Email Content</h3>
+                  <p>
+                    Write the subject and message that recipients will receive.
+                  </p>
+                </div>
+                <label className="em-send-toggle">
+                  <input
+                    type="checkbox"
+                    checked={sendingEnabled}
+                    onChange={(event) =>
+                      handleScheduleStatus(event.target.checked)
+                    }
+                  />
+                  <span>
+                    {sendingEnabled ? "Sending enabled" : "Sending stopped"}
+                  </span>
+                </label>
+              </div>
+              <div className="em-editor-grid">
+                <div className="em-editor-form">
+                  <label>
+                    Subject
+                    <input
+                      type="text"
+                      value={emailSubject}
+                      onChange={(event) => setEmailSubject(event.target.value)}
+                      placeholder="Enter email subject"
+                    />
+                  </label>
+                  <label>
+                    Email message
+                    <textarea
+                      value={emailBody}
+                      onChange={(event) => setEmailBody(event.target.value)}
+                      rows={6}
+                      placeholder="Write your email message"
+                    />
+                  </label>
+                  <fieldset className="em-attachment-format">
+                    <legend>Email attachment</legend>
+                    <label>
+                      <input
+                        type="radio"
+                        name="emailAttachmentFormat"
+                        value="excel"
+                        checked={attachmentFormat === "excel"}
+                        onChange={() => setAttachmentFormat("excel")}
+                      />
+                      <span>Excel (.xlsx)</span>
+                    </label>
+                    <label>
+                      <input
+                        type="radio"
+                        name="emailAttachmentFormat"
+                        value="pdf"
+                        checked={attachmentFormat === "pdf"}
+                        onChange={() => setAttachmentFormat("pdf")}
+                      />
+                      <span>PDF (.pdf)</span>
+                    </label>
+                  </fieldset>
+                  {attachmentFormat === "pdf" &&
+                    reportFieldKeys.length +
+                      (selectedReportType === "custom_all" ? 1 : 0) >
+                      13 && (
+                      <p className="em-pdf-limit-note">
+                        PDF email attachments are limited to 13 columns.
+                      </p>
+                    )}
+                </div>
+                <div className="em-editor-mini-preview">
+                  <span className="em-editor-preview-label">Live preview</span>
+                  <strong>{emailSubject || "Untitled report email"}</strong>
+                  <p>{emailBody || "Your email message will appear here."}</p>
+                  <small>
+                    {sendingEnabled
+                      ? "This configuration will send automatically."
+                      : "Sending is currently stopped."}
+                  </small>
+                  <small>
+                    Email attachment:{" "}
+                    {attachmentFormat === "pdf" ? "PDF" : "Excel"}
+                  </small>
                 </div>
               </div>
-            )}
-
-            {reportOptionConfig.showDepartments && (
-              <div className="em-field-row">
-                <label>{reportOptionConfig.departmentLabel}</label>
-                <div className="em-option-chip-row">
-                  {AVAILABLE_DEPARTMENTS.map((department) => (
-                    <button
-                      key={department}
-                      type="button"
-                      className={`em-chip-button ${
-                        selectedDepartments.includes(department)
-                          ? "selected"
-                          : ""
-                      }`}
-                      onClick={() =>
-                        handleToggleOption(
-                          department,
-                          selectedDepartments,
-                          setSelectedDepartments,
-                        )
-                      }
-                    >
-                      {department}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
+            </div>
           </section>
 
           {/* ── 4. Send To ── */}
@@ -1066,20 +1915,31 @@ export default function EmailManagement() {
                 </label>
               ))}
             </div>
-            <div className="em-field-row">
-              <label>Select Users / Groups / Departments</label>
-              <div className="em-input-chip-box em-chip-input-group">
-                {renderChips(sendToValues, (item) =>
-                  handleRemoveChip(item, setSendToValues),
-                )}
-                <input
-                  type="text"
-                  value={sendToInput}
-                  onChange={(e) => setSendToInput(e.target.value)}
-                  onKeyDown={(e) =>
-                    e.key === "Enter" &&
-                    (() => {
-                      e.preventDefault();
+            {sendToType === "Specific Users" && (
+              <div className="em-field-row">
+                <label>Select Users or Enter Email Addresses</label>
+                <div className="em-input-chip-box em-chip-input-group">
+                  {renderChips(sendToValues, (item) =>
+                    handleRemoveChip(item, setSendToValues),
+                  )}
+                  <input
+                    type="text"
+                    value={sendToInput}
+                    onChange={(e) => setSendToInput(e.target.value)}
+                    onKeyDown={(e) =>
+                      e.key === "Enter" &&
+                      (() => {
+                        e.preventDefault();
+                        const parsed = parseChips(sendToInput);
+                        if (parsed.length) {
+                          setSendToValues((prev) =>
+                            Array.from(new Set([...prev, ...parsed])),
+                          );
+                          setSendToInput("");
+                        }
+                      })()
+                    }
+                    onBlur={() => {
                       const parsed = parseChips(sendToInput);
                       if (parsed.length) {
                         setSendToValues((prev) =>
@@ -1087,21 +1947,197 @@ export default function EmailManagement() {
                         );
                         setSendToInput("");
                       }
-                    })()
-                  }
-                  onBlur={() => {
-                    const parsed = parseChips(sendToInput);
-                    if (parsed.length) {
-                      setSendToValues((prev) =>
-                        Array.from(new Set([...prev, ...parsed])),
-                      );
-                      setSendToInput("");
-                    }
-                  }}
-                  placeholder="Type email or group and press Enter"
-                />
+                    }}
+                    placeholder="Search employees or enter email"
+                  />
+                  {recipientSuggestions.length > 0 && (
+                    <div className="em-recipient-suggestions" role="listbox">
+                      {recipientSuggestions.map((person) => (
+                        <button
+                          key={person.employee_id || person.email}
+                          type="button"
+                          role="option"
+                          onMouseDown={(event) => event.preventDefault()}
+                          onClick={() => {
+                            const address = person.email;
+                            if (address)
+                              setSendToValues((current) =>
+                                Array.from(new Set([...current, address])),
+                              );
+                            setSendToInput("");
+                            setRecipientSuggestions([]);
+                          }}
+                        >
+                          <strong>
+                            {person.employee_name || person.email}
+                          </strong>
+                          <span>{person.email}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
+            {sendToType === "Projects" && (
+              <div className="em-field-row">
+                <label>Select Projects</label>
+                <div className="em-option-chip-row">
+                  {projects.map((project) => (
+                    <button
+                      key={project.value}
+                      type="button"
+                      className={`em-chip-button ${selectedProjects.includes(String(project.value)) ? "selected" : ""}`}
+                      onClick={() =>
+                        handleToggleOption(
+                          String(project.value),
+                          setSelectedProjects,
+                        )
+                      }
+                    >
+                      {project.label}
+                    </button>
+                  ))}
+                  {!projects.length && (
+                    <span className="em-empty-options">
+                      No projects available
+                    </span>
+                  )}
+                </div>
+                <p className="em-recipient-note">
+                  Active employees assigned to the selected projects will
+                  receive this report.
+                </p>
+              </div>
+            )}
+            {sendToType === "Groups" && (
+              <>
+                <div className="em-field-row">
+                  <label>Select Recipient Groups</label>
+                  <div className="em-group-list">
+                    {groups.map((group) => (
+                      <div key={group.id} className="em-group-option">
+                        <label className="em-group-check">
+                          <input
+                            type="checkbox"
+                            checked={selectedGroupIds.includes(
+                              String(group.id),
+                            )}
+                            onChange={() =>
+                              handleToggleOption(
+                                String(group.id),
+                                setSelectedGroupIds,
+                              )
+                            }
+                          />
+                          <span>
+                            <strong>{group.name}</strong>
+                            <small>
+                              {(group.emails || []).length} email addresses
+                            </small>
+                          </span>
+                        </label>
+                        <div className="em-group-actions">
+                          <button
+                            type="button"
+                            onClick={() => handleEditGroup(group)}
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteGroup(group)}
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                    {!groups.length && (
+                      <span className="em-empty-options">
+                        No groups created yet
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <div className="em-field-row em-group-creator">
+                  <label htmlFor="em-group-name">
+                    {editingGroupId
+                      ? "Edit Recipient Group"
+                      : "Create Recipient Group"}
+                  </label>
+                  <input
+                    id="em-group-name"
+                    type="text"
+                    value={groupName}
+                    onChange={(event) => setGroupName(event.target.value)}
+                    placeholder="Group name"
+                  />
+                  <div className="em-input-chip-box em-chip-input-group">
+                    {renderChips(groupEmails, (item) =>
+                      handleRemoveChip(item, setGroupEmails),
+                    )}
+                    <input
+                      type="text"
+                      value={groupEmailInput}
+                      onChange={(event) =>
+                        setGroupEmailInput(event.target.value)
+                      }
+                      onKeyDown={(event) => {
+                        if (event.key !== "Enter") return;
+                        event.preventDefault();
+                        const parsed = parseChips(groupEmailInput);
+                        if (parsed.length)
+                          setGroupEmails((current) =>
+                            Array.from(new Set([...current, ...parsed])),
+                          );
+                        setGroupEmailInput("");
+                      }}
+                      onBlur={() => {
+                        const parsed = parseChips(groupEmailInput);
+                        if (parsed.length)
+                          setGroupEmails((current) =>
+                            Array.from(new Set([...current, ...parsed])),
+                          );
+                        setGroupEmailInput("");
+                      }}
+                      placeholder="Add email addresses and press Enter"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    className="em-btn em-btn-secondary em-group-save"
+                    onClick={handleCreateGroup}
+                    disabled={savingGroup}
+                  >
+                    {savingGroup
+                      ? "Saving..."
+                      : editingGroupId
+                        ? "Save Group"
+                        : "Create Group"}
+                  </button>
+                  {editingGroupId && (
+                    <button
+                      type="button"
+                      className="em-group-cancel"
+                      onClick={() => {
+                        setEditingGroupId("");
+                        setGroupName("");
+                        setGroupEmails([]);
+                        setGroupEmailInput("");
+                      }}
+                    >
+                      Cancel Edit
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
+            {sendToType === "All Employees" && (
+              <p className="em-recipient-note">
+                Active employees in this organization will receive the report.
+              </p>
+            )}
             <div className="em-field-row">
               <label>CC (Optional)</label>
               <div className="em-input-chip-box em-chip-input-group">
@@ -1187,33 +2223,60 @@ export default function EmailManagement() {
                 <label>Frequency</label>
                 <select
                   value={frequency}
-                  onChange={(e) => setFrequency(e.target.value)}
+                  onChange={(event) => setFrequency(event.target.value)}
                 >
                   {FREQUENCY_OPTIONS.map((option) => (
                     <option key={option}>{option}</option>
                   ))}
                 </select>
               </div>
-              <div>
-                <label>Repeat Every</label>
-                <input
-                  type="number"
-                  min="1"
-                  value={repeatEvery}
-                  onChange={(e) => setRepeatEvery(Number(e.target.value))}
-                />
-              </div>
-              <div>
-                <label>On</label>
-                <select
-                  value={repeatOn}
-                  onChange={(e) => setRepeatOn(e.target.value)}
-                >
-                  {WEEK_DAYS.map((day) => (
-                    <option key={day}>{day}</option>
-                  ))}
-                </select>
-              </div>
+              {["Weekly", "Fortnightly"].includes(frequency) && (
+                <div className="em-weekday-select">
+                  <label>
+                    {frequency === "Fortnightly"
+                      ? "Send On (Every 2 Weeks)"
+                      : "Send On"}
+                  </label>
+                  <div className="em-weekday-grid">
+                    {WEEK_DAYS.map((day) => (
+                      <label key={day} className="em-weekday-option">
+                        <input
+                          type="checkbox"
+                          checked={repeatOn.includes(day)}
+                          onChange={() =>
+                            setRepeatOn((current) =>
+                              current.includes(day)
+                                ? current.filter(
+                                    (selectedDay) => selectedDay !== day,
+                                  )
+                                : [...current, day],
+                            )
+                          }
+                        />
+                        <span>{day}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {["Monthly", "Quarterly"].includes(frequency) && (
+                <div>
+                  <label>
+                    {frequency === "Quarterly"
+                      ? "Day of Quarter Start Month"
+                      : "Day of Month"}
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="31"
+                    value={monthlyDay}
+                    onChange={(event) =>
+                      setMonthlyDay(Number(event.target.value))
+                    }
+                  />
+                </div>
+              )}
               <div>
                 <label>Time</label>
                 <input
@@ -1267,7 +2330,9 @@ export default function EmailManagement() {
                 {sendingEnabled ? "Active" : "Sending stopped"}
               </p>
               <p className="em-preview-title">Email Preview</p>
-              <p className="em-preview-subtitle">Preview as {previewEmail}</p>
+              <p className="em-preview-subtitle">
+                Preview as {userEmail || "signed-in user"}
+              </p>
             </div>
           </div>
 
@@ -1278,19 +2343,78 @@ export default function EmailManagement() {
                 <span>PulseWork</span>
                 <small>Smart Reports, Better Decisions</small>
               </div>
-              <p>Dear John Doe,</p>
+              <p>Dear {user?.name || "colleague"},</p>
               <p>
                 Please find attached the {categoryLabel} Report for{" "}
-                {formatDateLabel(startDate)} to{" "}
-                {formatDateLabel(endDate || startDate)}.
+                {formatDateLabel(reportStartDate)} to{" "}
+                {formatDateLabel(reportEndDate)}.
               </p>
               <div className="em-preview-summary">
-                {summaryItems.map((item) => (
-                  <div key={item.label} className="em-preview-summary-row">
-                    <span>{item.label}</span>
-                    <strong>{item.value}</strong>
+                <div className="em-preview-fields-header">
+                  <strong>Report Data</strong>
+                  <span>{previewTotalRows} rows</span>
+                </div>
+                {previewLoading ? (
+                  <p>Loading report data...</p>
+                ) : previewError ? (
+                  <p role="alert">{previewError}</p>
+                ) : previewGroups.length ? (
+                  <div className="em-preview-report-groups">
+                    {previewGroups.map((group) => (
+                      <section
+                        className="em-preview-report-group"
+                        key={group.key}
+                      >
+                        <div className="em-preview-fields-header">
+                          <strong>{group.label}</strong>
+                          <span>{group.rows.length} preview rows</span>
+                        </div>
+                        {group.rows.length ? (
+                          <div className="em-preview-table-wrap">
+                            <table className="em-preview-table">
+                              <thead>
+                                <tr>
+                                  {group.fields.map((field) => (
+                                    <th key={field.key}>{field.label}</th>
+                                  ))}
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {group.rows.slice(0, 5).map((row, rowIndex) => (
+                                  <tr
+                                    key={
+                                      row.id ??
+                                      row.employee_id ??
+                                      `${group.key}-${rowIndex}`
+                                    }
+                                  >
+                                    {group.fields.map((field) => {
+                                      const value = row[field.key];
+                                      return (
+                                        <td key={field.key}>
+                                          {value && typeof value === "object"
+                                            ? JSON.stringify(value)
+                                            : String(value ?? "-")}
+                                        </td>
+                                      );
+                                    })}
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        ) : (
+                          <p>
+                            No data rows for this report type in the selected
+                            period.
+                          </p>
+                        )}
+                      </section>
+                    ))}
                   </div>
-                ))}
+                ) : (
+                  <p>No report rows match the current selection.</p>
+                )}
               </div>
               <div className="em-preview-fields">
                 <div className="em-preview-fields-header">
@@ -1306,11 +2430,10 @@ export default function EmailManagement() {
                 </div>
               </div>
               <div className="em-preview-footer">
-                {selectedCategoryTemplate?.isCustom && <p>{emailBody}</p>}
-                <p>Report Scope: {selectedReportScope}</p>
+                <p>{emailBody}</p>
                 <p>
-                  Report Period: {formatDateLabel(startDate)} -{" "}
-                  {formatDateLabel(endDate || startDate)}
+                  Report Period: {formatDateLabel(reportStartDate)} -{" "}
+                  {formatDateLabel(reportEndDate)}
                 </p>
                 <p>Regards,</p>
                 <p>WorkPulse System</p>
@@ -1320,18 +2443,50 @@ export default function EmailManagement() {
 
           <div className="em-preview-attachment">
             <div>
-              <strong>{categoryLabel.replace(/\s+/g, "_")}_Report.xlsx</strong>
-              <span>248 KB</span>
+              <strong>
+                {categoryLabel.replace(/\s+/g, "_")}_Report.
+                {attachmentFormat === "pdf" ? "pdf" : "xlsx"}
+              </strong>
+              <span>{previewTotalRows} report rows</span>
             </div>
-            <button type="button">Download</button>
+            <div className="em-export-actions">
+              <button
+                type="button"
+                onClick={handleDownload}
+                disabled={previewLoading || !reportFieldKeys.length || saving}
+              >
+                Excel
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadPdf}
+                disabled={
+                  previewLoading ||
+                  downloadingPdf ||
+                  !reportFieldKeys.length ||
+                  reportFieldKeys.length +
+                    (selectedReportType === "custom_all" ? 1 : 0) >
+                    13
+                }
+              >
+                {downloadingPdf ? "Preparing PDF..." : "PDF"}
+              </button>
+            </div>
           </div>
+          {reportFieldKeys.length +
+            (selectedReportType === "custom_all" ? 1 : 0) >
+            13 && (
+            <p className="em-pdf-limit-note">
+              PDF export is limited to 13 columns; remove fields to enable it.
+            </p>
+          )}
 
           <div className="em-preview-summary-card">
             <h3>Configuration Summary</h3>
             <div className="em-summary-row">
               <span>Report Type</span>
               <strong>
-                {(REPORT_TYPES || []).find(
+                {ALL_REPORT_TYPES.find(
                   (item) =>
                     item.id === selectedReportType ||
                     item.value === selectedReportType,
@@ -1347,17 +2502,15 @@ export default function EmailManagement() {
               <strong>{selectedFieldDetails.length} selected</strong>
             </div>
             <div className="em-summary-row">
-              <span>Scope</span>
-              <strong>{selectedReportScope}</strong>
-            </div>
-            <div className="em-summary-row">
               <span>Send To</span>
               <strong>
                 {sendToType === "All Employees"
-                  ? "All Employees"
-                  : `${sendToValues.length} recipient${
-                      sendToValues.length === 1 ? "" : "s"
-                    }`}
+                  ? "All active employees"
+                  : sendToType === "Projects"
+                    ? `${selectedProjects.length} project${selectedProjects.length === 1 ? "" : "s"}`
+                    : sendToType === "Groups"
+                      ? `${selectedGroupIds.length} group${selectedGroupIds.length === 1 ? "" : "s"}`
+                      : `${sendToValues.length} recipient${sendToValues.length === 1 ? "" : "s"}`}
               </strong>
             </div>
             <div className="em-summary-row">
@@ -1369,7 +2522,13 @@ export default function EmailManagement() {
             <div className="em-summary-row">
               <span>Frequency</span>
               <strong>
-                {frequency} on {repeatOn} at {time}
+                {frequency}
+                {["Weekly", "Fortnightly"].includes(frequency)
+                  ? ` on ${repeatOn.join(", ") || "no days selected"}`
+                  : ["Monthly", "Quarterly"].includes(frequency)
+                    ? ` on day ${monthlyDay}`
+                    : ""}{" "}
+                at {time}
               </strong>
             </div>
             <div className="em-summary-row">
@@ -1393,4 +2552,11 @@ export default function EmailManagement() {
       </div>
     </div>
   );
+}
+
+export default function EmailManagement({ view }) {
+  if (view === "delivered" || view === "failed") {
+    return <EmailManagementLogs view={view} />;
+  }
+  return <EmailManagementConfiguration />;
 }

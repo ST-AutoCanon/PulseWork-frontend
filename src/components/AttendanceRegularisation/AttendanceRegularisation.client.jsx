@@ -1660,10 +1660,10 @@ export default function AttendanceRegularisation() {
       "x-api-key": API_KEY,
       "x-employee-id": employeeId,
       "x-org-id": orgId,
-      "x-role": user?.role || "",
+      "x-role": user?.role || role,
       "Content-Type": "application/json",
     }),
-    [API_KEY, employeeId, orgId, user?.role],
+    [API_KEY, employeeId, orgId, role, user?.role],
   );
 
   const selfListCandidates = useMemo(

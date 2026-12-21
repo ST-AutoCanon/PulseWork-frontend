@@ -63,9 +63,7 @@ export default function StepPersonal({ data, onChange }) {
       </label>
 
       <label>
-        {data.employee_id
-          ? "Official company email / login"
-          : "Personal email (activation and recovery)"}
+        {data.employee_id ? "Official company email / login" : "Personal email"}
         <span className="required">*</span>
         <input
           type="email"

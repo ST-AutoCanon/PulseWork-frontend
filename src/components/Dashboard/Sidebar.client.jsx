@@ -76,7 +76,7 @@ const Sidebar = ({ setActiveContent }) => {
     "/TaskManagement": "task",
     "/Salary_Statement": "salary",
   };
-
+  const [showMailLogsDropdown, setShowMailLogsDropdown] = useState(false);
   const toggleDropdown = (type) => {
     setShowCompensationDropdown(type === "compensation");
     setShowTaskDropdown(type === "task");

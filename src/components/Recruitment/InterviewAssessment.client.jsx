@@ -9,6 +9,14 @@ import Select from "react-select";
 import { FaStar } from "react-icons/fa";
 import Modal from "../Modal/Modal.client";
 
+const JITSI_MEET_BASE_URL = (
+  process.env.NEXT_PUBLIC_JITSI_MEET_URL || "https://meet.sukalpamobility.com"
+).replace(/\/+$/, "");
+
+function createInterviewMeetingLink() {
+  return `${JITSI_MEET_BASE_URL}/pulsework-${window.crypto.randomUUID()}`;
+}
+
 const ASSESSMENT_PARAMETERS = [
   "Communication",
   "Technical Knowledge",
@@ -411,7 +419,7 @@ export default function InterviewAssessment({
         interview_date: latestAssessment?.interview_date
           ? formatDateTimeForInput(latestAssessment.interview_date)
           : "",
-        interview_link: latestAssessment?.interview_link || "",
+        interview_link: createInterviewMeetingLink(),
         send_interview_email: false,
         email_subject: latestAssessment?.email_subject || "",
         email_body: latestAssessment?.email_body || "",
@@ -689,7 +697,7 @@ export default function InterviewAssessment({
                       name="interview_link"
                       value={formData.interview_link}
                       onChange={handleChange}
-                      placeholder="https://meet.google.com/..."
+                      placeholder="https://meet.sukalpamobility.com/room-name"
                       required
                     />
                   </div>

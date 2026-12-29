@@ -105,11 +105,11 @@ const HolidayCalendar = ({ closeCalendar }) => {
         data-tooltip-content={tooltipContent}
         onClick={() => handleChange(tileDate)}
       >
-        {!holiday && isSunday && <div className={styles.sundayDot} />}
-        {holiday && holiday.type === "Optional" && (
+        {isSunday && <div className={styles.sundayDot} />}
+        {!isSunday && holiday && holiday.type === "Optional" && (
           <div className={`${styles.holidayDot} ${styles.optionalDot}`} />
         )}
-        {holiday && holiday.type === "Company" && (
+        {!isSunday && holiday && holiday.type === "Company" && (
           <div className={`${styles.holidayDot} ${styles.companyDot}`} />
         )}
       </div>

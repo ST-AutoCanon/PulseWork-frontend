@@ -769,6 +769,7 @@ import {
   calculateDeliveryCharge,
   normalizeDeliveryDestination,
 } from "./storeDeliveryPricing";
+import { getIndiaCitiesForState, INDIA_STATES } from "./storeDeliveryLocations";
 import "./StorePro.css";
 import "./StoreProemp.css";
 
@@ -1040,6 +1041,19 @@ export default function StoreProEmp() {
     delivery === "New Address"
       ? cart.filter((item) => {
           const quantity = Number(item.qty);
+          if (item.deliveryPricingMode === "in_out_state_quantity") {
+            const originState = normalizeDeliveryDestination(item.deliveryOriginState);
+            const zone =
+              originState === normalizeDeliveryDestination(deliveryState)
+                ? "in_state"
+                : "out_of_state";
+            return !item.deliveryBands?.some(
+              (band) =>
+                String(band.deliveryState || "").trim().toLowerCase().replace(/[\s-]+/g, "_") === zone &&
+                Number(band.minItems) <= quantity &&
+                (band.maxItems === null || Number(band.maxItems) >= quantity),
+            );
+          }
           return !item.deliveryBands?.some(
             (band) =>
               normalizeDeliveryDestination(band.deliveryCity) ===
@@ -1063,7 +1077,7 @@ export default function StoreProEmp() {
     (!deliveryCity.trim() || !deliveryState.trim())
       ? "Enter the delivery city and state."
       : deliveryCharge === null && productsMissingDestinationRate.length
-        ? `No city/state quantity rate is configured for: ${productsMissingDestinationRate
+        ? `No matching delivery quantity rate is configured for: ${productsMissingDestinationRate
             .map((item) => item.name)
             .join(", ")}. Ask the store administrator to configure it.`
         : "Delivery pricing is not configured.";
@@ -1251,7 +1265,7 @@ export default function StoreProEmp() {
           {delivery !== "Collect at Store"
             ? delivery === "Office Address"
               ? " (free Office Address delivery)"
-              : " (city/state + quantity rates)"
+              : " (state/quantity delivery rates)"
             : ""}
         </span>
         <strong>
@@ -1783,24 +1797,40 @@ export default function StoreProEmp() {
                   />
                 </div>
                 <div className="sp-field">
-                  <label htmlFor="store-emp-city">City *</label>
-                  <input
-                    id="store-emp-city"
-                    maxLength={100}
-                    value={deliveryCity}
-                    onChange={(event) => setDeliveryCity(event.target.value)}
+                  <label htmlFor="store-emp-state">State *</label>
+                  <select
+                    id="store-emp-state"
+                    value={deliveryState}
+                    onChange={(event) => {
+                      setDeliveryState(event.target.value);
+                      setDeliveryCity("");
+                    }}
                     required
-                  />
+                  >
+                    <option value="">Select a state</option>
+                    {INDIA_STATES.map((state) => (
+                      <option key={state.isoCode} value={state.name}>
+                        {state.name}
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <div className="sp-field">
-                  <label htmlFor="store-emp-state">State *</label>
-                  <input
-                    id="store-emp-state"
-                    maxLength={100}
-                    value={deliveryState}
-                    onChange={(event) => setDeliveryState(event.target.value)}
+                  <label htmlFor="store-emp-city">City *</label>
+                  <select
+                    id="store-emp-city"
+                    value={deliveryCity}
+                    disabled={!deliveryState}
+                    onChange={(event) => setDeliveryCity(event.target.value)}
                     required
-                  />
+                  >
+                    <option value="">Select a city</option>
+                    {getIndiaCitiesForState(deliveryState).map((city) => (
+                      <option key={city} value={city}>
+                        {city}
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <div className="sp-field">
                   <label htmlFor="store-emp-pincode">Pincode *</label>
@@ -1817,7 +1847,8 @@ export default function StoreProEmp() {
                   />
                   <small className="sp-field-hint">
                     The pincode is collected for the delivery address only;
-                    pricing uses city, state, and quantity.
+                    delivery pricing uses the configured destination state
+                    and, where applicable, city and quantity.
                   </small>
                 </div>
               </>
@@ -1952,7 +1983,7 @@ export default function StoreProEmp() {
             </div>
             {deliveryCharge === null && (
               <small className="sp-field-hint" role="status">
-                A matching city/state quantity rate is required before you can
+                A matching in-state/out-of-state quantity rate is required before you can
                 submit: {deliveryChargeMessage}
               </small>
             )}

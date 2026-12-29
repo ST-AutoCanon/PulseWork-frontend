@@ -2651,6 +2651,7 @@ import {
   calculateDeliveryCharge,
   normalizeDeliveryDestination,
 } from "./storeDeliveryPricing";
+import { getIndiaCitiesForState, INDIA_STATES } from "./storeDeliveryLocations";
 import "./StorePro.css";
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || "";
@@ -2675,11 +2676,19 @@ const EMPTY_PRODUCT = {
   stock: "",
   locationIds: [],
   onlineAvailable: true,
-  deliveryPricingMode: "city_state_quantity",
+  deliveryPricingMode: "in_out_state_quantity",
+  deliveryOriginState: "",
   deliveryBands: [
     {
       deliveryCity: "",
-      deliveryState: "",
+      deliveryState: "in_state",
+      minItems: "1",
+      maxItems: "",
+      charge: "",
+    },
+    {
+      deliveryCity: "",
+      deliveryState: "out_of_state",
       minItems: "1",
       maxItems: "",
       charge: "",
@@ -3054,6 +3063,19 @@ export default function StorePro({ userRole }) {
     deliveryOption === "New Address"
       ? cart.filter((item) => {
           const quantity = Number(item.qty);
+          if (item.deliveryPricingMode === "in_out_state_quantity") {
+            const originState = normalizeDeliveryDestination(item.deliveryOriginState);
+            const zone =
+              originState === normalizeDeliveryDestination(deliveryState)
+                ? "in_state"
+                : "out_of_state";
+            return !item.deliveryBands?.some(
+              (band) =>
+                String(band.deliveryState || "").trim().toLowerCase().replace(/[\s-]+/g, "_") === zone &&
+                Number(band.minItems) <= quantity &&
+                (band.maxItems === null || Number(band.maxItems) >= quantity),
+            );
+          }
           return !item.deliveryBands?.some(
             (band) =>
               normalizeDeliveryDestination(band.deliveryCity) ===
@@ -3077,7 +3099,7 @@ export default function StorePro({ userRole }) {
     (!deliveryCity.trim() || !deliveryState.trim())
       ? "Enter the delivery city and state."
       : cartDeliveryCharge === null && productsMissingDestinationRate.length
-        ? `No city/state quantity rate is configured for: ${productsMissingDestinationRate
+        ? `No matching delivery quantity rate is configured for: ${productsMissingDestinationRate
           .map((item) => item.name)
           .join(", ")}. Ask the store administrator to configure it.`
         : "Delivery pricing is not configured.";
@@ -3121,7 +3143,7 @@ export default function StorePro({ userRole }) {
           {deliveryOption !== "Collect at Store"
             ? deliveryOption === "Office Address"
               ? " (free Office Address delivery)"
-              : " (city/state + quantity rates)"
+              : " (state/quantity delivery rates)"
             : ""}
         </span>
         <strong>
@@ -3433,6 +3455,69 @@ export default function StorePro({ userRole }) {
     }
     if (
       productForm.onlineAvailable &&
+      productForm.deliveryPricingMode === "in_out_state_quantity"
+    ) {
+      const originState = normalizeDeliveryDestination(productForm.deliveryOriginState);
+      if (!originState || productForm.deliveryOriginState.trim().length > 100) {
+        setErrorMessage("Enter the product origin state");
+        return;
+      }
+      const bandsByZone = new Map();
+      for (const band of productForm.deliveryBands) {
+        const minItems = Number(band.minItems);
+        const maxItems =
+          band.maxItems === null ||
+          band.maxItems === undefined ||
+          String(band.maxItems).trim() === ""
+            ? null
+            : Number(band.maxItems);
+        const zone = String(band.deliveryState || "")
+          .trim()
+          .toLowerCase()
+          .replace(/[\s-]+/g, "_");
+        if (
+          !["in_state", "out_of_state"].includes(zone) ||
+          !Number.isSafeInteger(minItems) ||
+          minItems < 1 ||
+          (maxItems !== null &&
+            (!Number.isSafeInteger(maxItems) || maxItems < minItems)) ||
+          band.charge === "" ||
+          !Number.isFinite(Number(band.charge)) ||
+          Number(band.charge) < 0
+        ) {
+          setErrorMessage("Enter a valid delivery zone, quantity range, and delivery charge for every rate");
+          return;
+        }
+        const zoneBands = bandsByZone.get(zone) || [];
+        zoneBands.push({ minItems, maxItems });
+        bandsByZone.set(zone, zoneBands);
+      }
+      for (const zone of ["in_state", "out_of_state"]) {
+        const bands = bandsByZone.get(zone) || [];
+        if (!bands.length) {
+          setErrorMessage(`Add quantity rates for ${zone === "in_state" ? "in-state" : "out-of-state"} delivery`);
+          return;
+        }
+        bands.sort((left, right) => left.minItems - right.minItems);
+        const coverageInvalid =
+          bands[0].minItems !== 1 ||
+          bands[bands.length - 1].maxItems !== null ||
+          bands.some(
+            (band, index) =>
+              index < bands.length - 1 &&
+              (band.maxItems === null ||
+                bands[index + 1].minItems !== band.maxItems + 1),
+          );
+        if (coverageInvalid) {
+          setErrorMessage(
+            `Quantity bands for ${zone === "in_state" ? "in-state" : "out-of-state"} delivery must start at 1, continue without gaps, and end unlimited`,
+          );
+          return;
+        }
+      }
+    }
+    if (
+      productForm.onlineAvailable &&
       productForm.deliveryPricingMode === "city_state_quantity"
     ) {
       const bandsByDestination = new Map();
@@ -3651,14 +3736,25 @@ export default function StorePro({ userRole }) {
         locationIds: productForm.locationIds,
         onlineAvailable: productForm.onlineAvailable,
         deliveryPricingMode: productForm.onlineAvailable
-          ? "city_state_quantity"
+          ? productForm.deliveryPricingMode
+          : null,
+        deliveryOriginState: productForm.onlineAvailable &&
+          productForm.deliveryPricingMode === "in_out_state_quantity"
+          ? productForm.deliveryOriginState.trim()
           : null,
         deliveryBands: productForm.onlineAvailable
           ? productForm.deliveryBands.map((band) => ({
               deliveryCity: band.deliveryCity.trim(),
-              deliveryState: band.deliveryState.trim(),
+              deliveryState: productForm.deliveryPricingMode === "in_out_state_quantity"
+                ? band.deliveryState
+                : band.deliveryState.trim(),
               minItems: Number(band.minItems),
-              maxItems: band.maxItems === "" ? null : Number(band.maxItems),
+              maxItems:
+                band.maxItems === null ||
+                band.maxItems === undefined ||
+                String(band.maxItems).trim() === ""
+                  ? null
+                  : Number(band.maxItems),
               minDistanceKm: null,
               maxDistanceKm: null,
               charge: Number(band.charge),
@@ -4013,12 +4109,13 @@ export default function StorePro({ userRole }) {
     setEditingProduct(product);
     setPreviewImageIndex(0);
     const storedDeliveryBands = product.deliveryBands || [];
-    const deliveryBands =
-      product.deliveryPricingMode === "city_state_quantity" &&
-      storedDeliveryBands.length
+    const deliveryBands = storedDeliveryBands.length
         ? storedDeliveryBands.map((band) => ({
             deliveryCity: band.deliveryCity || "",
-            deliveryState: band.deliveryState || "",
+            deliveryState:
+              product.deliveryPricingMode === "in_out_state_quantity"
+                ? band.deliveryState || "in_state"
+                : band.deliveryState || "",
             minItems: String(band.minItems),
             maxItems: band.maxItems === null ? "" : String(band.maxItems),
             charge: String(band.charge),
@@ -4026,11 +4123,23 @@ export default function StorePro({ userRole }) {
         : [
             {
               deliveryCity: "",
-              deliveryState: "",
+              deliveryState:
+                product.deliveryPricingMode === "in_out_state_quantity"
+                  ? "in_state"
+                  : "",
               minItems: "1",
               maxItems: "",
               charge: "",
             },
+            ...(product.deliveryPricingMode === "in_out_state_quantity"
+              ? [{
+                  deliveryCity: "",
+                  deliveryState: "out_of_state",
+                  minItems: "1",
+                  maxItems: "",
+                  charge: "",
+                }]
+              : []),
           ];
     setProductForm({
       name: product.name,
@@ -4044,7 +4153,12 @@ export default function StorePro({ userRole }) {
       stock: product.stock,
       locationIds: product.locationIds || [],
       onlineAvailable: Number(product.onlineAvailable) === 1,
-      deliveryPricingMode: "city_state_quantity",
+      deliveryPricingMode:
+        product.deliveryPricingMode === "in_out_state_quantity" ||
+        product.deliveryPricingMode === "city_state_quantity"
+          ? product.deliveryPricingMode
+          : "in_out_state_quantity",
+      deliveryOriginState: product.deliveryOriginState || "",
       deliveryBands,
       deliveryOriginPincode: "",
       deliveryOverMaxCharge: "",
@@ -5360,6 +5474,171 @@ export default function StorePro({ userRole }) {
               </div>
                 </>
               )}
+              {productForm.deliveryPricingMode === "in_out_state_quantity" && (
+                <div className="sp-product-delivery-bands">
+                  <div className="sp-delivery-bands-header">
+                    <div>
+                      <h4>In-state/out-of-state quantity rates</h4>
+                      <p>
+                        Set the product origin state. The entered customer state is
+                        compared with it to choose in-state or out-of-state quantity
+                        bands. Pincode and city are not used for pricing. Each band
+                        charge applies to the order quantity in that range; enter 0
+                        for free delivery.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      className="sp-btn sp-btn-outline"
+                      onClick={() =>
+                        setProductForm((current) => ({
+                          ...current,
+                          deliveryBands: [
+                            ...current.deliveryBands,
+                            {
+                              deliveryCity: "",
+                              deliveryState: "in_state",
+                              minItems: "1",
+                              maxItems: "",
+                              charge: "",
+                            },
+                          ],
+                        }))
+                      }
+                    >
+                      <FiPlus /> Add rate
+                    </button>
+                  </div>
+                  <div className="sp-field">
+                    <label htmlFor="sp-delivery-origin-state">Origin state *</label>
+                    <select
+                      id="sp-delivery-origin-state"
+                      required
+                      value={productForm.deliveryOriginState}
+                      onChange={(event) =>
+                        setProductForm((current) => ({
+                          ...current,
+                          deliveryOriginState: event.target.value,
+                        }))
+                      }
+                    >
+                      <option value="">Select a state</option>
+                      {INDIA_STATES.map((state) => (
+                        <option key={state.isoCode} value={state.name}>
+                          {state.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  {productForm.deliveryBands.map((band, index) => (
+                    <div className="sp-product-delivery-band state-zone-band-row" key={`state-zone-${index}`}>
+                      <div className="sp-field">
+                        <label htmlFor={`sp-delivery-zone-${index}`}>Delivery zone *</label>
+                        <select
+                          id={`sp-delivery-zone-${index}`}
+                          required
+                          value={band.deliveryState}
+                          onChange={(event) =>
+                            setProductForm((current) => ({
+                              ...current,
+                              deliveryBands: current.deliveryBands.map((currentBand, bandIndex) =>
+                                bandIndex === index
+                                  ? { ...currentBand, deliveryState: event.target.value }
+                                  : currentBand,
+                              ),
+                            }))
+                          }
+                        >
+                          <option value="in_state">In state</option>
+                          <option value="out_of_state">Out of state</option>
+                        </select>
+                      </div>
+                      <div className="sp-field">
+                        <label htmlFor={`sp-state-min-items-${index}`}>From items *</label>
+                        <input
+                          id={`sp-state-min-items-${index}`}
+                          required
+                          type="number"
+                          min="1"
+                          step="1"
+                          value={band.minItems}
+                          onChange={(event) =>
+                            setProductForm((current) => ({
+                              ...current,
+                              deliveryBands: current.deliveryBands.map((currentBand, bandIndex) =>
+                                bandIndex === index
+                                  ? { ...currentBand, minItems: event.target.value }
+                                  : currentBand,
+                              ),
+                            }))
+                          }
+                        />
+                      </div>
+                      <div className="sp-field">
+                        <label htmlFor={`sp-state-max-items-${index}`}>To items</label>
+                        <input
+                          id={`sp-state-max-items-${index}`}
+                          type="number"
+                          min={band.minItems || 1}
+                          step="1"
+                          placeholder="Unlimited"
+                          value={band.maxItems}
+                          onChange={(event) =>
+                            setProductForm((current) => ({
+                              ...current,
+                              deliveryBands: current.deliveryBands.map((currentBand, bandIndex) =>
+                                bandIndex === index
+                                  ? { ...currentBand, maxItems: event.target.value }
+                                  : currentBand,
+                              ),
+                            }))
+                          }
+                        />
+                      </div>
+                      <div className="sp-field">
+                        <label htmlFor={`sp-state-charge-${index}`}>Charge (₹) *</label>
+                        <input
+                          id={`sp-state-charge-${index}`}
+                          required
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={band.charge}
+                          onChange={(event) =>
+                            setProductForm((current) => ({
+                              ...current,
+                              deliveryBands: current.deliveryBands.map((currentBand, bandIndex) =>
+                                bandIndex === index
+                                  ? { ...currentBand, charge: event.target.value }
+                                  : currentBand,
+                              ),
+                            }))
+                          }
+                        />
+                      </div>
+                      {productForm.deliveryBands.filter(
+                        (candidate) => candidate.deliveryState === band.deliveryState,
+                      ).length > 1 && (
+                        <button
+                          type="button"
+                          className="sp-btn sp-btn-danger sp-remove-delivery-band"
+                          aria-label={`Remove ${band.deliveryState === "in_state" ? "in-state" : "out-of-state"} rate`}
+                          onClick={() =>
+                            setProductForm((current) => ({
+                              ...current,
+                              deliveryBands: current.deliveryBands.filter(
+                                (_, bandIndex) => bandIndex !== index,
+                              ),
+                            }))
+                          }
+                        >
+                          <FiTrash2 />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
               {productForm.deliveryPricingMode === "city_state_quantity" && (
                 <div className="sp-product-delivery-bands">
                   <div className="sp-delivery-bands-header">
@@ -5411,10 +5690,10 @@ export default function StorePro({ userRole }) {
                         <label htmlFor={`sp-delivery-city-${index}`}>
                           Destination city *
                         </label>
-                        <input
+                        <select
                           id={`sp-delivery-city-${index}`}
                           required
-                          maxLength={100}
+                          disabled={!band.deliveryState}
                           value={band.deliveryCity}
                           onChange={(event) =>
                             setProductForm((current) => ({
@@ -5430,16 +5709,22 @@ export default function StorePro({ userRole }) {
                               ),
                             }))
                           }
-                        />
+                        >
+                          <option value="">Select a city</option>
+                          {getIndiaCitiesForState(band.deliveryState).map((city) => (
+                            <option key={city} value={city}>
+                              {city}
+                            </option>
+                          ))}
+                        </select>
                       </div>
                       <div className="sp-field">
                         <label htmlFor={`sp-delivery-state-${index}`}>
                           Destination state *
                         </label>
-                        <input
+                        <select
                           id={`sp-delivery-state-${index}`}
                           required
-                          maxLength={100}
                           value={band.deliveryState}
                           onChange={(event) =>
                             setProductForm((current) => ({
@@ -5450,12 +5735,20 @@ export default function StorePro({ userRole }) {
                                     ? {
                                         ...currentBand,
                                         deliveryState: event.target.value,
+                                        deliveryCity: "",
                                       }
                                     : currentBand,
                               ),
                             }))
                           }
-                        />
+                        >
+                          <option value="">Select a state</option>
+                          {INDIA_STATES.map((state) => (
+                            <option key={state.isoCode} value={state.name}>
+                              {state.name}
+                            </option>
+                          ))}
+                        </select>
                       </div>
                       <div className="sp-field">
                         <label htmlFor={`sp-delivery-min-items-${index}`}>
@@ -6155,6 +6448,9 @@ export default function StorePro({ userRole }) {
                       {product.deliveryPricingMode === "city_state_quantity" &&
                       product.deliveryBands?.length
                         ? "City/state + quantity rates"
+                            : product.deliveryPricingMode === "in_out_state_quantity" &&
+                                product.deliveryBands?.length
+                              ? "In-state/out-of-state + quantity rates"
                         : "Delivery pricing needs setup"}
                     </small>
                   )}
@@ -6480,24 +6776,40 @@ export default function StorePro({ userRole }) {
                   />
                 </div>
                 <div className="sp-field">
-                  <label htmlFor="sp-delivery-city">City *</label>
-                  <input
-                    id="sp-delivery-city"
-                    maxLength={100}
-                    value={deliveryCity}
-                    onChange={(event) => setDeliveryCity(event.target.value)}
+                  <label htmlFor="sp-delivery-state">State *</label>
+                  <select
+                    id="sp-delivery-state"
+                    value={deliveryState}
+                    onChange={(event) => {
+                      setDeliveryState(event.target.value);
+                      setDeliveryCity("");
+                    }}
                     required
-                  />
+                  >
+                    <option value="">Select a state</option>
+                    {INDIA_STATES.map((state) => (
+                      <option key={state.isoCode} value={state.name}>
+                        {state.name}
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <div className="sp-field">
-                  <label htmlFor="sp-delivery-state">State *</label>
-                  <input
-                    id="sp-delivery-state"
-                    maxLength={100}
-                    value={deliveryState}
-                    onChange={(event) => setDeliveryState(event.target.value)}
+                  <label htmlFor="sp-delivery-city">City *</label>
+                  <select
+                    id="sp-delivery-city"
+                    value={deliveryCity}
+                    disabled={!deliveryState}
+                    onChange={(event) => setDeliveryCity(event.target.value)}
                     required
-                  />
+                  >
+                    <option value="">Select a city</option>
+                    {getIndiaCitiesForState(deliveryState).map((city) => (
+                      <option key={city} value={city}>
+                        {city}
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <div className="sp-field">
                   <label htmlFor="sp-delivery-pincode">Pincode *</label>
@@ -6514,7 +6826,8 @@ export default function StorePro({ userRole }) {
                   />
                   <small className="sp-field-hint">
                     The pincode is collected for the delivery address only;
-                    pricing uses city, state, and quantity.
+                    delivery pricing uses the configured destination state
+                    and, where applicable, city and quantity.
                   </small>
                 </div>
               </>
@@ -7285,7 +7598,7 @@ export default function StorePro({ userRole }) {
       {/* ===== Category Modal (Centered) ===== */}
       {showCategoryForm && (
         <div
-          className="sp-drawer-backdrop"
+          className="sp-drawer-backdrop sp-category-modal-backdrop"
           onClick={() => setShowCategoryForm(false)}
         >
           <form

@@ -19,10 +19,27 @@ export function calculateDeliveryCharge(
   if (deliveryOption === "Collect at Store" || deliveryOption === "Office Address") {
     return 0;
   }
-  if (!city || !state) return null;
+  if (!state) return null;
 
   for (const item of items) {
-    if (item.deliveryPricingMode === "city_state_quantity") {
+    if (item.deliveryPricingMode === "in_out_state_quantity") {
+      const quantity = Number(item.qty ?? item.quantity);
+      if (!Number.isSafeInteger(quantity) || quantity <= 0) return null;
+      if (!normalizeDeliveryDestination(item.deliveryOriginState)) return null;
+      const zone =
+        normalizeDeliveryDestination(item.deliveryOriginState) === state
+          ? "in_state"
+          : "out_of_state";
+      const band = item.deliveryBands?.find(
+        (candidate) =>
+          String(candidate.deliveryState || "").trim().toLowerCase().replace(/[\s-]+/g, "_") === zone &&
+          Number(candidate.minItems) <= quantity &&
+          (candidate.maxItems === null ||
+            Number(candidate.maxItems) >= quantity),
+      );
+      if (!band || !Number.isFinite(Number(band.charge))) return null;
+      total += Number(band.charge);
+    } else if (item.deliveryPricingMode === "city_state_quantity") {
       const quantity = Number(item.qty ?? item.quantity);
       if (!Number.isSafeInteger(quantity) || quantity <= 0) return null;
       const band = item.deliveryBands?.find(

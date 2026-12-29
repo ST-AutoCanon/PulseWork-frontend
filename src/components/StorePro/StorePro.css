@@ -698,6 +698,10 @@
   grid-template-columns: repeat(5, minmax(0, 1fr)) 36px;
 }
 
+.sp-product-delivery-band.state-zone-band-row {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) 36px;
+}
+
 .sp-product-delivery-band .sp-field {
   min-width: 0;
   margin: 0;
@@ -1640,7 +1644,8 @@
 
   .sp-delivery-band-row,
   .sp-product-delivery-band,
-  .sp-product-delivery-band.matrix-band-row {
+  .sp-product-delivery-band.matrix-band-row,
+  .sp-product-delivery-band.state-zone-band-row {
     grid-template-columns: 1fr 1fr;
   }
 
@@ -1813,8 +1818,9 @@
 }
 
 .sp-location-modal-backdrop,
-.sp-product-modal-backdrop {
-  z-index: 110;
+.sp-product-modal-backdrop,
+.sp-category-modal-backdrop {
+  z-index: 10000;
 }
 
 .sp-location-modal {

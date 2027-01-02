@@ -295,6 +295,9 @@ function MobileTopbar(props) {
     notifRef,
 
     onLogout,
+    onSupportSwitch,
+    supportSwitchLabel,
+    supportSwitching,
   } = props;
 
   return (
@@ -333,6 +336,17 @@ function MobileTopbar(props) {
         </div>
 
         <div className="mobile-action-buttons">
+          {supportSwitchLabel && (
+            <button
+              type="button"
+              onClick={onSupportSwitch}
+              className="support-account-switch mobile-support-account-switch"
+              disabled={supportSwitching}
+            >
+              {supportSwitching ? "Switching..." : supportSwitchLabel}
+            </button>
+          )}
+
           <button
             ref={notifRef}
             onClick={handleNotificationClick}
@@ -408,6 +422,7 @@ export default function Topbar() {
     user,
 
     logout,
+    switchSupportAccount,
 
     hydrated,
   } = useAuth();
@@ -420,6 +435,8 @@ export default function Topbar() {
 
   const [notificationCount, setNotificationCount] = useState(0);
 
+  const supportSwitchLock = useRef(false);
+
   const [showCalendar, setShowCalendar] = useState(false);
 
   const [calendarPosition, setCalendarPosition] = useState(null);
@@ -431,6 +448,7 @@ export default function Topbar() {
   const [avatar, setAvatar] = useState(null);
 
   const [orgName, setOrgName] = useState("Loading...");
+  const [supportSwitching, setSupportSwitching] = useState(false);
 
   /* Celebration */
 
@@ -1281,6 +1299,31 @@ export default function Topbar() {
     }
   };
 
+  const isSupportAccountSwitch = Boolean(
+    user?.isSupportAccountSwitch || user?.raw?.isSupportAccountSwitch,
+  );
+  const supportSwitchLabel =
+    user?.hasSupportAccount || user?.raw?.hasSupportAccount
+      ? "Support Account"
+      : isSupportAccountSwitch
+        ? "Return to My Account"
+        : "";
+
+  const handleSupportSwitch = async () => {
+    if (supportSwitchLock.current) return;
+    supportSwitchLock.current = true;
+    setSupportSwitching(true);
+    try {
+      await switchSupportAccount(isSupportAccountSwitch);
+      router.refresh();
+    } catch (error) {
+      window.alert(error?.message || "Unable to switch Support account.");
+    } finally {
+      supportSwitchLock.current = false;
+      setSupportSwitching(false);
+    }
+  };
+
   /* ---------------------------------------------------------------------- */
 
   /* Mobile props                                                           */
@@ -1329,6 +1372,9 @@ export default function Topbar() {
     notifRef,
 
     onLogout: handleLogout,
+    onSupportSwitch: handleSupportSwitch,
+    supportSwitchLabel,
+    supportSwitching,
   };
 
   /* ---------------------------------------------------------------------- */
@@ -1439,6 +1485,17 @@ export default function Topbar() {
       {/* --------------------------------------------------------------- */}
 
       <div className="icon-section">
+        {supportSwitchLabel && (
+          <button
+            type="button"
+            onClick={handleSupportSwitch}
+            className="support-account-switch"
+            disabled={supportSwitching}
+          >
+            {supportSwitching ? "Switching..." : supportSwitchLabel}
+          </button>
+        )}
+
         <div
           className="notification-icon"
           role="button"

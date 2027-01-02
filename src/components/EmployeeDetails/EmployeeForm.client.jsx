@@ -28,6 +28,11 @@ export default function EmployeeForm({
   const meId = user?.employeeId ?? user?.id ?? null;
   const orgId = user?.orgId ?? user?.raw?.org_id ?? null;
   const userName = user?.name ?? null;
+  const canAssignSupportAccount = ["admin", "hr", "human resources"].includes(
+    String(user?.role || "")
+      .trim()
+      .toLowerCase(),
+  );
 
   const [currentStep, setCurrentStep] = useState(0);
   const [error, setError] = useState("");
@@ -416,6 +421,9 @@ export default function EmployeeForm({
         "child3_gov_doc",
         "resume",
       ]);
+      if (!canAssignSupportAccount) {
+        skipKeys.add("support_account_id");
+      }
 
       Object.entries(formData).forEach(([key, val]) => {
         if (skipKeys.has(key)) return;

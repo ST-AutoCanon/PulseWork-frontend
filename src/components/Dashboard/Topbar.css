@@ -17,7 +17,7 @@
   flex-shrink: 0;
 
   display: grid;
-  grid-template-columns: 240px 1fr 150px;
+  grid-template-columns: 240px 1fr auto;
 
   align-items: center;
 
@@ -402,15 +402,15 @@
    ========================================================================== */
 
 .icon-section {
-  width: 150px;
-  min-width: 150px;
+  width: auto;
+  min-width: max-content;
   height: 100%;
 
   display: flex;
   align-items: center;
   justify-content: flex-end;
 
-  gap: 20px;
+  gap: 12px;
 
   flex-shrink: 0;
 font-size: 24px;
@@ -438,6 +438,28 @@ font-size: 24px;
   transition:
     color 0.2s ease,
     transform 0.2s ease;
+}
+
+.support-account-switch {
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid #9bd8db;
+  border-radius: 8px;
+  background: #f1f9fb;
+  color: #024f55;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.support-account-switch:hover {
+  background: #d5f2f8;
+}
+
+.support-account-switch:disabled {
+  cursor: wait;
+  opacity: 0.65;
 }
 
 .icon-section > div:hover .fa-icon {
@@ -770,7 +792,7 @@ font-size: 24px;
 
 @media (max-width: 1250px) {
   .topbar1 {
-    grid-template-columns: 215px 1fr 140px;
+    grid-template-columns: 215px 1fr auto;
     padding: 0 12px;
   }
 
@@ -784,9 +806,9 @@ font-size: 24px;
   }
 
   .icon-section {
-    width: 140px;
-    min-width: 140px;
-    gap: 17px;
+    width: auto;
+    min-width: max-content;
+    gap: 12px;
   }
 
   .topbar-celebration-section {
@@ -806,7 +828,7 @@ font-size: 24px;
 
 @media (max-width: 1100px) {
   .topbar1 {
-    grid-template-columns: 185px 1fr 125px;
+    grid-template-columns: 185px 1fr auto;
     padding: 0 10px;
   }
 
@@ -861,9 +883,9 @@ font-size: 24px;
   }
 
   .icon-section {
-    width: 125px;
-    min-width: 125px;
-    gap: 14px;
+    width: auto;
+    min-width: max-content;
+    gap: 10px;
   }
 }
 
@@ -916,6 +938,12 @@ font-size: 24px;
   .mobile-action-btn {
     width: 32px;
     height: 32px;
+  }
+
+  .mobile-support-account-switch {
+    min-height: 32px;
+    padding: 0 7px;
+    font-size: 10px;
   }
 
   .mobile-avatar,

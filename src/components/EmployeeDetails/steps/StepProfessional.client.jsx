@@ -81,8 +81,15 @@ export default function StepProfessional({ data, onChange, departments = [] }) {
   const [prevSupervisor, setPrevSupervisor] = useState(null);
   const [historyFetched, setHistoryFetched] = useState(false);
   const [workLocationOptions, setWorkLocationOptions] = useState([]);
+  const [supportAccountOptions, setSupportAccountOptions] = useState([]);
+  const [supportAccountsError, setSupportAccountsError] = useState("");
 
   const { user } = useAuth();
+  const canAssignSupportAccount = ["admin", "hr", "human resources"].includes(
+    String(user?.role || "")
+      .trim()
+      .toLowerCase(),
+  );
   const orgId =
     user?.orgId ??
     user?.org_id ??
@@ -145,6 +152,41 @@ export default function StepProfessional({ data, onChange, departments = [] }) {
       setRoleOptions(items);
     })();
   }, [orgId]);
+
+  useEffect(() => {
+    if (!orgId || !canAssignSupportAccount) {
+      setSupportAccountOptions([]);
+      setSupportAccountsError("");
+      return;
+    }
+
+    let active = true;
+    setSupportAccountsError("");
+    fetch(`${BASE_URL}/support-accounts`, {
+      credentials: "include",
+      headers: getHeadersForOrg(orgId),
+    })
+      .then(async (response) => {
+        const result = await response.json().catch(() => null);
+        if (!response.ok) {
+          throw new Error(
+            result?.message || "Failed to fetch Support accounts.",
+          );
+        }
+        return result?.data || [];
+      })
+      .then((accounts) => {
+        if (active) setSupportAccountOptions(accounts);
+      })
+      .catch((error) => {
+        console.error("Failed to fetch Support accounts:", error);
+        if (active) setSupportAccountsError(error.message);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [orgId, canAssignSupportAccount]);
 
   useEffect(() => {
     if (!data.role) {
@@ -374,6 +416,34 @@ export default function StepProfessional({ data, onChange, departments = [] }) {
             ))}
           </select>
         </label>
+
+        {canAssignSupportAccount && (
+          <label>
+            Support Account
+            <select
+              name="support_account_id"
+              value={data.support_account_id || ""}
+              onChange={(e) =>
+                onChange("support_account_id", e.target.value)
+              }
+            >
+              <option value="">No support account</option>
+              {supportAccountOptions
+                .filter((account) => account.employee_id !== data.employee_id)
+                .map((account) => (
+                  <option
+                    key={account.employee_id}
+                    value={account.employee_id}
+                  >
+                    {account.name} ({account.employee_id})
+                  </option>
+                ))}
+            </select>
+            {supportAccountsError && (
+              <small role="alert">{supportAccountsError}</small>
+            )}
+          </label>
+        )}
 
         <label>
           Department<span className="required">*</span>

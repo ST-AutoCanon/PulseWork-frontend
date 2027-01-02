@@ -515,6 +515,7 @@ const AuthContext = createContext({
   user: null,
   login: async () => {},
   logout: async () => {},
+  switchSupportAccount: async () => {},
   hydrated: false,
   isLoggingOut: false,
 });
@@ -741,6 +742,8 @@ export function AuthProvider({ children }) {
           location: body.location ?? null,
           pincode: body.pincode ?? null,
           isCommonLogin: Boolean(body.isCommonLogin),
+          hasSupportAccount: Boolean(body.hasSupportAccount),
+          isSupportAccountSwitch: Boolean(body.isSupportAccountSwitch),
           joining_date: joiningDate,
           joiningDate,
         };
@@ -818,6 +821,8 @@ export function AuthProvider({ children }) {
         location: body.location ?? null,
         pincode: body.pincode ?? null,
         isCommonLogin: Boolean(body.isCommonLogin),
+        hasSupportAccount: Boolean(body.hasSupportAccount),
+        isSupportAccountSwitch: Boolean(body.isSupportAccountSwitch),
         joining_date: joiningDate,
         joiningDate,
       };
@@ -869,6 +874,36 @@ export function AuthProvider({ children }) {
     }
 
     return minimalUser;
+  };
+
+  const switchSupportAccount = async (returnToOwnAccount = false) => {
+    if (!BACKEND_URL) {
+      throw new Error("Backend URL is not configured.");
+    }
+
+    const response = await fetch(`${BACKEND_URL}/switch-support-account`, {
+      method: "POST",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": API_KEY,
+      },
+      body: JSON.stringify({
+        action: returnToOwnAccount ? "return" : "switch",
+      }),
+    });
+    const result = await response.json().catch(() => null);
+    if (!response.ok) {
+      throw new Error(
+        result?.message || "Unable to switch Support account.",
+      );
+    }
+
+    const refreshedUser = await fetchMe();
+    if (!refreshedUser) {
+      throw new Error("Account switched, but the updated session could not be loaded.");
+    }
+    return refreshedUser;
   };
 
   useEffect(() => {
@@ -1032,7 +1067,14 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, login, logout, hydrated, isLoggingOut }}
+      value={{
+        user,
+        login,
+        logout,
+        switchSupportAccount,
+        hydrated,
+        isLoggingOut,
+      }}
     >
       {children}
     </AuthContext.Provider>
